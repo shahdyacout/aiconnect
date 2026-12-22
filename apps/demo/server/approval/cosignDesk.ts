@@ -19,7 +19,7 @@ const MAX_TIMER_MS = 2_147_483_647;
 // The longest a request waits for the manager, whatever the page asked.
 const MAX_WAIT_MS = 24 * 60 * 60 * 1000;
 
-type Status = 'waiting' | 'approved' | 'refused' | 'withdrawn' | 'expired';
+type Status = 'waiting' | 'approving' | 'approved' | 'refused' | 'withdrawn' | 'expired';
 
 export interface CosignEntry {
   id: string;
@@ -46,7 +46,7 @@ function outcomeOf(entry: CosignEntry): CosignOutcome | null {
   }
 }
 
-function settle(entry: CosignEntry, status: Exclude<Status, 'waiting'>, result?: string): void {
+function settle(entry: CosignEntry, status: Exclude<Status, 'waiting' | 'approving'>, result?: string): void {
   if (entry.status !== 'waiting') {
     return;
   }
@@ -97,8 +97,20 @@ export async function decide(id: string, decision: 'approve' | 'refuse', decider
     settle(entry, 'refused');
     return;
   }
-  const result = await runShopAction(entry.visitor, entry.call, approvalTokenFor(entry.visitor, entry.call));
-  settle(entry, 'approved', result);
+  // Claimed before the first await, so no second decision, withdrawal or expiry reaches a request whose action runs.
+  entry.status = 'approving';
+  try {
+    const result = await runShopAction(entry.visitor, entry.call, approvalTokenFor(entry.visitor, entry.call));
+    entry.status = 'waiting';
+    settle(entry, 'approved', result);
+  } catch (error) {
+    // The action did not run, so the request waits again, unless its time passed meanwhile.
+    entry.status = 'waiting';
+    if (entry.expiresAt <= Date.now()) {
+      settle(entry, 'expired');
+    }
+    throw error;
+  }
 }
 
 // The visitor's withdrawal of a request of theirs that still waits.
@@ -106,6 +118,9 @@ export function withdraw(visitor: string, id: string): void {
   const entry = entries.get(id);
   if (!entry || entry.visitor !== visitor) {
     throw new Error('This request is not yours.');
+  }
+  if (entry.status === 'approving') {
+    throw new Error('This request is already approved and cannot be withdrawn.');
   }
   settle(entry, 'withdrawn');
 }
