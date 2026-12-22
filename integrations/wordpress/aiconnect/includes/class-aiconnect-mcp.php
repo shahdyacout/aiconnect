@@ -29,6 +29,8 @@ final class AIConnect_Mcp {
 	// text's passage around them.
 	const MAX_WORDS      = 8;
 	const MIN_WORD       = 3;
+	// A word of two Chinese, Japanese or Korean characters is a whole word.
+	const SHORT_WORD     = '/^[\p{Han}\p{Hiragana}\p{Katakana}\p{Hangul}]{2}$/u';
 	const PASSAGE_LENGTH = 400;
 	// How far before a word the passage looks for the start of its sentence, and how far around it the passage
 	// counts the other words of the query.
@@ -236,7 +238,8 @@ final class AIConnect_Mcp {
 
 	/**
 	 * The query's words a search for any of them reads: lower case, each once, of MIN_WORD characters or more, at
-	 * most MAX_WORDS.
+	 * most MAX_WORDS. A Chinese, Japanese or Korean word
+	 * of two characters is kept too.
 	 *
 	 * @param string $query The visitor's model's query.
 	 */
@@ -244,7 +247,7 @@ final class AIConnect_Mcp {
 		$words = preg_split( '/[^\p{L}\p{N}]+/u', mb_strtolower( $query ), -1, PREG_SPLIT_NO_EMPTY );
 		$kept  = array_filter(
 			array_unique( false === $words ? array() : $words ),
-			fn( string $word ) => mb_strlen( $word ) >= self::MIN_WORD
+			fn( string $word ) => mb_strlen( $word ) >= self::MIN_WORD || 1 === preg_match( self::SHORT_WORD, $word )
 		);
 		return array_slice( array_values( $kept ), 0, self::MAX_WORDS );
 	}
