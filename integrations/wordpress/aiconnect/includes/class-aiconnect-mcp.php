@@ -29,8 +29,9 @@ final class AIConnect_Mcp {
 	// text's passage around them.
 	const MAX_WORDS      = 8;
 	const MIN_WORD       = 3;
-	// A word of two Chinese, Japanese or Korean characters is a whole word.
-	const SHORT_WORD     = '/^[\p{Han}\p{Hiragana}\p{Katakana}\p{Hangul}]{2}$/u';
+	// A word of two Chinese, Korean or Katakana characters is a whole word. Hiragana is left out: it spells the
+	// particles and endings of a Japanese sentence, so です or から would match as a word of its own.
+	const SHORT_WORD     = '/^[\p{Han}\p{Katakana}\p{Hangul}]{2}$/u';
 	const PASSAGE_LENGTH = 400;
 	// How far before a word the passage looks for the start of its sentence, and how far around it the passage
 	// counts the other words of the query.
@@ -238,8 +239,7 @@ final class AIConnect_Mcp {
 
 	/**
 	 * The query's words a search for any of them reads: lower case, each once, of MIN_WORD characters or more, at
-	 * most MAX_WORDS. A Chinese, Japanese or Korean word
-	 * of two characters is kept too.
+	 * most MAX_WORDS. A Chinese, Korean or Katakana word of two characters is kept too.
 	 *
 	 * @param string $query The visitor's model's query.
 	 */
