@@ -55,8 +55,10 @@ const ENDING = new Map<WalletFailureCode, { status: number; code: string }>([
 
 /** What the connection state says of the free answers while no wallet or account answers the page. */
 export type FreeAnswersState =
-  // The page answers for free: `left` is the count the gateway sent last, null before its first answer.
-  | { session: ProviderSession; left: number | null; ended?: undefined }
+  // The page answers for free: `left` is the count the gateway sent last, null before its first answer, and
+  // `confirmed` says whether this page's visit asked the gateway and heard it, which a count kept from an earlier
+  // visit does not: the chat promises the free answers on that answer alone (#984).
+  | { session: ProviderSession; left: number | null; confirmed: boolean; ended?: undefined }
   // The free answers ended on this page, for the reason of `ended`.
   | { session?: undefined; left: 0; ended: WalletFailureCode };
 
@@ -140,6 +142,8 @@ export class FreeAnswers {
   private pass: Pass | null = null;
   private passing: Promise<Response | Pass> | null = null;
   private left: number | null = null;
+  // Whether this visit asked the gateway and heard its answer, which a count kept from an earlier visit is not.
+  private confirmed = false;
   private ended: WalletFailureCode | null = null;
   private chatSession: ProviderSession | null = null;
   // The challenge the connection step asked for, kept for the first question's pass, with the moment its salt stops
@@ -171,14 +175,14 @@ export class FreeAnswers {
     if (this.ended) {
       return { left: 0, ended: this.ended };
     }
-    return { session: this.session(), left: this.left };
+    return { session: this.session(), left: this.left, confirmed: this.confirmed };
   }
 
   // Asks the gateway whether this site gives free answers, once, when the connection step shows: the chat says the
   // first questions are free only once the gateway confirmed it (ConnectStep.tsx of the react package). The challenge
   // it answers with serves the first question's pass, so a visitor who asks makes the calls of before.
   confirm(): void {
-    if (!this.offered || this.ended || this.left !== null || this.asking) {
+    if (!this.offered || this.ended || this.confirmed || this.asking) {
       return;
     }
     this.asking = this.ask().catch(() => undefined).finally(() => {
@@ -195,7 +199,11 @@ export class FreeAnswers {
     }
     const challenge = await asked.json() as ProofChallenge & { left?: number };
     this.held = { challenge, until: saltEndsAt(challenge.salt) };
+    this.confirmed = true;
     this.count(challenge.left, false);
+    // The count may be the one kept from an earlier visit, which `count` leaves alone: the confirmation alone still
+    // changes what the chat says, so the page hears of it.
+    this.onChange();
   }
 
   // The challenge the page asked for when it built its client, when the gateway still takes its salt.
