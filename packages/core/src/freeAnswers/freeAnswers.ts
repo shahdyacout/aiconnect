@@ -12,6 +12,11 @@
 // steps, which are the calls that carry the results of its tools, so the step that writes its answer still goes out.
 // On tensorpass.app a question takes a docs search, a page read and the answer, 3 model calls or more (#870).
 //
+// The page promises the free answers only once the gateway confirmed them (#984): the module's connection step asks
+// the gateway for the challenge, which comes with the count left, and a refusal there ends the free answers before
+// the chat says anything. The challenge it keeps serves the first question's pass, so a visitor who asks makes the
+// calls of before. A page whose gateway says nothing, as an offline one, keeps the connection step.
+//
 // A browser a program drives gets no free answer (automation.ts), and neither does a page without Web Crypto or a
 // question sent before any key, paste, tap or click of a person on the page.
 
@@ -79,6 +84,13 @@ interface Kept {
 
 const refusalBody = (code: string, message: string) => JSON.stringify({ error: { code, message } });
 
+// The moment the gateway stops taking a challenge's salt, from the `expires` ALTCHA writes in it, or 0 when it writes
+// none, which asks the gateway for a challenge again for the first question.
+function saltEndsAt(salt: string): number {
+  const expires = Number(new URLSearchParams(salt.split('?')[1] ?? '').get('expires'));
+  return Number.isFinite(expires) ? expires * 1_000 : 0;
+}
+
 // A refusal of the page's own, read by the session like one of the gateway's.
 const refusal = (status: number, code: string, message: string) => new Response(refusalBody(code, message), {
   status, headers: { 'content-type': 'application/json' },
@@ -130,6 +142,11 @@ export class FreeAnswers {
   private left: number | null = null;
   private ended: WalletFailureCode | null = null;
   private chatSession: ProviderSession | null = null;
+  // The challenge the connection step asked for, kept for the first question's pass, with the moment its salt stops
+  // being taken.
+  private held: { challenge: ProofChallenge; until: number } | null = null;
+  // The ask the connection step made, which a question asked meanwhile waits for.
+  private asking: Promise<void> | null = null;
 
   constructor(options: FreeAnswersOptions) {
     this.gateway = options.gateway.replace(/\/+$/, '');
@@ -155,6 +172,37 @@ export class FreeAnswers {
       return { left: 0, ended: this.ended };
     }
     return { session: this.session(), left: this.left };
+  }
+
+  // Asks the gateway whether this site gives free answers, once, when the connection step shows: the chat says the
+  // first questions are free only once the gateway confirmed it (ConnectStep.tsx of the react package). The challenge
+  // it answers with serves the first question's pass, so a visitor who asks makes the calls of before.
+  confirm(): void {
+    if (!this.offered || this.ended || this.left !== null || this.asking) {
+      return;
+    }
+    this.asking = this.ask().catch(() => undefined).finally(() => {
+      this.asking = null;
+    });
+  }
+
+  private async ask(): Promise<void> {
+    const fp = await visitorFingerprint();
+    const asked = await this.post('/_plan/free/challenge', { siteKey: this.siteKey, fp });
+    if (!asked.ok) {
+      await this.refuse(asked);
+      return;
+    }
+    const challenge = await asked.json() as ProofChallenge & { left?: number };
+    this.held = { challenge, until: saltEndsAt(challenge.salt) };
+    this.count(challenge.left, false);
+  }
+
+  // The challenge the page asked for when it built its client, when the gateway still takes its salt.
+  private heldChallenge(): (ProofChallenge & { left?: number }) | null {
+    const held = this.held;
+    this.held = null;
+    return held && held.until - PASS_MARGIN_MS > this.now() ? held.challenge : null;
   }
 
   private session(): ProviderSession {
@@ -238,11 +286,20 @@ export class FreeAnswers {
 
   private async newPass(): Promise<Response | Pass> {
     const fp = await visitorFingerprint();
-    const asked = await this.post('/_plan/free/challenge', { siteKey: this.siteKey, fp });
-    if (!asked.ok) {
-      return asked;
+    if (this.asking) {
+      await this.asking;
     }
-    const challenge = await asked.json() as ProofChallenge & { left?: number };
+    if (this.ended) {
+      return this.endedRefusal();
+    }
+    let challenge = this.heldChallenge();
+    if (!challenge) {
+      const asked = await this.post('/_plan/free/challenge', { siteKey: this.siteKey, fp });
+      if (!asked.ok) {
+        return asked;
+      }
+      challenge = await asked.json() as ProofChallenge & { left?: number };
+    }
     this.count(challenge.left);
     const solution = await solveProof(challenge);
     if (!solution) {
@@ -274,20 +331,29 @@ export class FreeAnswers {
       }
       return;
     }
+    await this.refuse(response);
+  }
+
+  // Ends the free answers when the refusal is one of those that end them, kept for the site's next pages until the
+  // moment the gateway named with `retry-after`, or an hour when it named none.
+  private async refuse(response: Response): Promise<void> {
     const code = refusalCodeOf(response.status, await codeOf(response));
-    if (ENDING.has(code)) {
-      const seconds = Number(response.headers.get('retry-after'));
-      const until = this.now() + (Number.isFinite(seconds) && seconds > 0 ? seconds * 1_000 : REFUSAL_KEPT_MS);
-      // The gateway refused the visitor, so no step goes out with this pass again.
-      this.pass = null;
-      this.end(code, until);
+    if (!ENDING.has(code)) {
+      return;
     }
+    const seconds = Number(response.headers.get('retry-after'));
+    const until = this.now() + (Number.isFinite(seconds) && seconds > 0 ? seconds * 1_000 : REFUSAL_KEPT_MS);
+    // The gateway refused the visitor, so no step goes out with this pass again.
+    this.pass = null;
+    this.end(code, until);
   }
 
   // The count the gateway sent. None left ends the free answers at once, so the chat invites the visitor to sign in
   // under the last answer; the gateway gives the real end of the window on the next page that asks after the hour.
-  // The pass stays for the remaining steps of the question in progress (lastStep).
-  private count(left: number | undefined): void {
+  // The pass stays for the remaining steps of the question in progress (lastStep). A count the gateway sent with the
+  // challenge alone is not kept for the site's next pages: no free answer was given for it yet, and a page a program
+  // drives must leave nothing behind (#984, freeAnswers.e2e.ts).
+  private count(left: number | undefined, kept = true): void {
     if (typeof left !== 'number' || left === this.left) {
       return;
     }
@@ -296,7 +362,9 @@ export class FreeAnswers {
       return;
     }
     this.left = left;
-    this.keep({ siteKey: this.siteKey, left });
+    if (kept) {
+      this.keep({ siteKey: this.siteKey, left });
+    }
     this.onChange();
   }
 

@@ -24,10 +24,14 @@ export function freeOf(state: ConnectionState): FreeAnswersState | null {
 /** Whether the page answers for free now. */
 export const answersFree = (state: ConnectionState): boolean => Boolean(freeOf(state)?.session);
 
+/** Whether the gateway confirmed that this site gives free answers, which the empty conversation says. */
+export const freeConfirmed = (state: ConnectionState): boolean => typeof freeOf(state)?.left === 'number';
+
 /** Whether the free answers ended on this page, after which the chat invites the visitor to sign in. */
 export const freeEnded = (state: ConnectionState): boolean => Boolean(freeOf(state)?.ended);
 
-// The line of the empty conversation.
+// The line of the empty conversation, shown once the gateway confirmed that this site gives free answers, so the chat
+// never promises what the first question then refuses (#984). The connection step asks (ConnectStep.tsx).
 export function FreeIntro() {
   const { webMessages } = useAiConnect();
   return <p className="aic-free-intro">{webMessages.free.intro}</p>;
@@ -79,7 +83,7 @@ function OwnAi() {
   );
 }
 
-export function FreeInvitation() {
+export function FreeInvitation({ first = false }: { first?: boolean }) {
   const { client, state, webMessages } = useAiConnect();
   const titleId = useId();
   const free = freeOf(state);
@@ -92,7 +96,7 @@ export function FreeInvitation() {
   return (
     <section className="aic-invite" aria-labelledby={titleId}>
       <div className="aic-invite-copy">
-        <p className="aic-invite-title" id={titleId}>{copy.title}</p>
+        <p className="aic-invite-title" id={titleId}>{first ? copy.firstTitle : copy.title}</p>
         <p className="aic-invite-text">{reason}</p>
       </div>
       <button type="button" className="aic-button aic-invite-primary" onClick={() => void client.signIn('tensorpass')}>
