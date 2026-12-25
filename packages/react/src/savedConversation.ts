@@ -33,7 +33,9 @@
 // that added none, as a question the guard stopped or an answer stopped before the model asked for a tool, keeps an
 // empty one. The files the visitor attached and the images the tools returned give way to notes, since one photo
 // would fill the storage; their chips keep their name and size. A turn that failed stays out, and an answer still
-// streaming when the page left is kept as stopped. A call the page left before its result came reads back with the
+// streaming when the page left is kept as stopped, as is the turn whose answer failed as the page went: the browser
+// cancelled its request as it unloaded, whatever error that gave, and the page that shows the chat next keeps the
+// question rather than losing it with the failure. A call the page left before its result came reads back with the
 // interrupted result (interruptedCalls.ts), unless the chat's tool source can resume it: the calls of the last answer
 // then read back waiting for their result. A call that repeats the id of an earlier answer's call, as 0.1.26 could
 // keep one, reads back under an id of its own (keptCallIds.ts). Past `SAVED_CONVERSATION_LIMIT` characters the oldest
@@ -140,9 +142,12 @@ function turnWithoutFiles(turn: ChatTurn): ChatTurn {
 
 // The conversation as it is kept: each turn with its exchange, the failed ones left out with theirs, which hold no
 // message, an answer still streaming flagged as stopped, and the files and the tools' images as notes.
-export function keptConversation({ turns, transcript, starts, busy }: RunningConversation):
+export function keptConversation({ turns, transcript, starts, busy }: RunningConversation, left = false):
   Pick<SavedConversation, 'turns' | 'exchanges'> {
-  const ended = busy && turns.length > 0 ? turns.with(-1, { ...turns.at(-1)!, stopped: true }) : turns;
+  const last = turns.at(-1);
+  const ended = turns.length > 0 && (busy || (left && last?.failed))
+    ? turns.with(-1, { ...last!, stopped: true, failed: undefined })
+    : turns;
   const messages = toolResultsForModel(transcript, false)
     .map((message) => (message.role === 'user' ? withoutAttachments(message) : message));
   const kept = ended.map((turn, index) => ({ turn, exchange: messages.slice(starts[index], starts[index + 1]) }))

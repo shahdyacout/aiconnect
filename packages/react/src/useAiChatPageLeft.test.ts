@@ -80,10 +80,28 @@ test('a question whose answer the browser cancelled as the page went is kept as 
   const chat = useRenderedChat({ system: BOOKS });
   await settle();
   await chat.send(QUESTION);
-  // The browser's `pagehide` follows the cancelled request, and the next page reads what the tab kept.
+  // The cancellation is a failure on the page that stays, and it is reported as one: the retry the module offers is the
+  // visitor's way on. The browser's `pagehide` follows it as the page goes, and the page that shows the chat next reads
+  // the question back as stopped, with the words written so far, instead of losing it with the failure.
+  const failed = useRenderedChat({ system: BOOKS });
+  assert.equal(typeof failed.error, 'string');
   tab.pagehide();
   const kept: { turns: ChatTurn[] } = JSON.parse(tab.stored.get(SHOP) ?? '{"turns":[]}');
   assert.deepEqual(kept.turns.map(({ question, stopped, answer }) => ({ question, stopped, answer: /Here are three/.test(
     answer) })), [{ question: QUESTION, stopped: true, answer: true }]);
-  assert.equal(chat.error, null);
+});
+
+test('a cancellation on a page that stays is a failure, and the failed turn is not kept', async (t) => {
+  const tab = openTab(t);
+  connect(cancelledSession());
+  const chat = useRenderedChat({ system: BOOKS });
+  await settle();
+  await chat.send(QUESTION);
+  const failed = useRenderedChat({ system: BOOKS });
+  assert.equal(typeof failed.error, 'string');
+  const last = failed.turns.at(-1);
+  assert.deepEqual({ stopped: Boolean(last?.stopped), failed: Boolean(last?.failed) },
+    { stopped: false, failed: true });
+  // No page left, so the failed turn stays out of what the tab keeps, as it did before the page-leave case existed.
+  assert.equal(tab.stored.get(SHOP), undefined);
 });

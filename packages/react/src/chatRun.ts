@@ -183,26 +183,11 @@ function showStop(stop: GuardStop, run: QuestionRun, copy: ModuleMessages) {
 // are in the conversation with the question, so the next question's model reads what the tools did, such as an order
 // placed, and the turn loses the words written since, which no model reads. A run that saved nothing keeps nothing,
 // and its turn keeps the words written until then.
-function showStopped(run: QuestionRun, left = run.signal.reason === PAGE_LEFT) {
-  run.record.interrupted(left && run.tools?.resume !== undefined);
+function showStopped(run: QuestionRun) {
+  run.record.interrupted(run.signal.reason === PAGE_LEFT && run.tools?.resume !== undefined);
   if (run.record.kept) {
     run.writes.lasting.updateTurn(run.turn.takeBackText());
   }
-}
-
-// Whether the browser itself ended the answer's request, as Safari does as the page goes, before `pagehide` runs. The
-// run's own signal is not aborted, so neither the visitor's Stop nor the chat's own end stopped it: the browser
-// cancelled the request, and the page that shows the chat next takes the turn back as a stop left it.
-function browserCancelled(reason: unknown, signal: AbortSignal): boolean {
-  return !signal.aborted && (reason as Error | undefined)?.name === 'AbortError';
-}
-
-// An answer the browser ended as the page went, as Safari does before `pagehide` runs: kept as a stop leaves it, with
-// its turn stopped, so the next page shows the question with the words written so far. A failure would leave the turn
-// out of the conversation (savedConversation.ts), and the visitor's question with it.
-function showLeftPage(run: QuestionRun) {
-  run.writes.lasting.updateTurn((turn) => ({ ...turn, stopped: true }));
-  showStopped(run, true);
 }
 
 // An answer that failed: its words, and its code (failures.ts of the core), by which the module offers what
@@ -310,8 +295,6 @@ function keepAnswer(run: QuestionRun, added: ChatMessage[]) {
 function showEnd(reason: unknown, run: QuestionRun, context: SendContext) {
   if (run.signal.aborted) {
     showStopped(run);
-  } else if (browserCancelled(reason, run.signal)) {
-    showLeftPage(run);
   } else if (reason instanceof GuardStop) {
     showStop(reason, run, context.copy);
   } else {

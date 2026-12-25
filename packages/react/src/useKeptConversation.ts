@@ -134,7 +134,15 @@ function putBack(saved: SavedConversation, kept: KeptChat, conversationRef: RefO
 // forgotten as the visitor disconnected is not written back as the page goes. Neither do the free answers once an
 // account connected the page: the turns it shows are that account's. Returns who it kept the conversation for, or null
 // when it kept nothing.
-function save(key: string, kept: KeptChat, answered: Answered, conversationId: string): Answerer | null {
+interface SaveCall {
+  answered: Answered;
+  conversationId: string;
+  // Whether the page is going: the answer it was streaming, and the one whose request the browser cancelled as it
+  // unloaded, are kept as stopped, so the page that shows the chat next keeps the question.
+  left?: boolean;
+}
+
+function save(key: string, kept: KeptChat, { answered, conversationId, left = false }: SaveCall): Answerer | null {
   const answering = answererOf(kept.client.state);
   if (!answering || (answering.free && answered === 'linked')) {
     return null;
@@ -145,7 +153,7 @@ function save(key: string, kept: KeptChat, answered: Answered, conversationId: s
   const asKept = running?.asKept;
   const shown = asKept && turns.length > 0 ? turns.with(-1, asKept(turns.at(-1)!)) : turns;
   const conversation = keptConversation({ turns: shown, busy: running !== null, transcript: kept.transcript.current,
-    starts: kept.turnStarts.current });
+    starts: kept.turnStarts.current }, left);
   const { account, signInId, free } = answering;
   writeConversation(key,
     { ...conversation, open, account, ...(signInId && { signInId }), ...(free && { free }), conversationId });
@@ -232,11 +240,12 @@ function useTakeBack(key: string | null, client: AiConnect, latest: RefObject<Ke
 function useSaving(key: string | null, { turns, busy }: KeptRun, latest: RefObject<KeptChat>,
   { answeredRef, ownsRef, conversationRef }: KeptProgress) {
   const keptForRef = useRef<string | null | undefined>(undefined);
-  const keep = useCallback(() => {
+  const keep = useCallback((left = false) => {
     if (!key || answeredRef.current === 'none' || !ownsRef.current || leftBehind(latest.current, keptForRef.current)) {
       return;
     }
-    const answering = save(key, latest.current, answeredRef.current, conversationRef.current ??= newConversationId());
+    const answering = save(key, latest.current, { answered: answeredRef.current, left,
+      conversationId: conversationRef.current ??= newConversationId() });
     if (answering) {
       keptForRef.current = answering.signInId;
     }
@@ -250,8 +259,11 @@ function useSaving(key: string | null, { turns, busy }: KeptRun, latest: RefObje
     if (!key || typeof window === 'undefined') {
       return undefined;
     }
-    window.addEventListener('pagehide', keep);
-    return () => window.removeEventListener('pagehide', keep);
+    // The page is going: the answer it was streaming, and the one whose request the browser cancelled as it unloaded,
+    // are kept as stopped, so the page that shows the chat next keeps the question.
+    const leave = () => keep(true);
+    window.addEventListener('pagehide', leave);
+    return () => window.removeEventListener('pagehide', leave);
   }, [key, keep]);
   return { keep, keptForRef };
 }
