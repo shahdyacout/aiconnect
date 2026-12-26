@@ -43,7 +43,7 @@ test('.aic-account-name ends in an ellipsis instead of the row cutting it mid-wo
   assert.equal(valueOf(name, 'overflow'), 'hidden');
   assert.equal(valueOf(name, 'text-overflow'), 'ellipsis');
   assert.equal(valueOf(name, 'white-space'), 'nowrap');
-  assert.equal(valueOf(name, 'min-width'), '0', '.aic-account-name must be able to shrink');
+  assert.equal(valueOf(name, 'max-width'), '100%', '.aic-account-name must not grow past the row');
 });
 
 test('the model tag takes only the room the account name leaves', () => {
@@ -53,8 +53,8 @@ test('the model tag takes only the room the account name leaves', () => {
   assert.equal(valueOf(model, 'max-width'), 'max-content');
 });
 
-test('on a narrow header the lead words go for every account, not only a web one', () => {
-  const container = /@container aic-head \(max-width: 300px\)\s*\{([\s\S]*?)\n\}/.exec(conversationCss);
+test('on a narrow header the lead words go for a wallet account too, and a web one keeps its own threshold', () => {
+  const container = /@container aic-head \(max-width: 240px\)\s*\{([\s\S]*?)\n\}/.exec(conversationCss);
   assert.ok(container !== null, 'Expected the header container query');
   const rule = /([^{}]+)\{([^{}]*)\}/g;
   let match: RegExpExecArray | null;
@@ -66,4 +66,12 @@ test('on a narrow header the lead words go for every account, not only a web one
     }
   }
   assert.ok(hidden, 'Expected .aic-account-lead to be hidden for every account inside the container query');
+  // A web account keeps the 300px threshold it had: its model name holds its whole width, so its lead words
+  // still go on a wider header than a wallet account's.
+  assert.ok(
+    /@container aic-head \(max-width: 300px\)\s*\{[\s\S]*?\.aic-account\[data-web\] \.aic-account-lead\s*\{[\s\S]*?display:\s*none/.test(
+      conversationCss,
+    ),
+    'Expected a web account to keep the 300px container query for its lead words',
+  );
 });
