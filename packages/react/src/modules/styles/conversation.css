@@ -81,10 +81,14 @@
   stroke: var(--aic-cyan-soft);
 }
 
-/* The account's name keeps its room; the model gives way first on a narrow module. */
+/* The account's name keeps its room and the model gives way first on a narrow module; with no room left, the
+   name ends in an ellipsis instead of the row cutting it mid-word, whatever account answers. */
 .aic-account-name {
-  flex: none;
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
   white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .aic-account-name b {
@@ -99,7 +103,9 @@
 }
 
 .aic-account-model {
-  flex: 0 1 auto;
+  /* The model gives way before the account's name: its shrink weight is the row's largest, so the name
+     keeps its room until the model is down to nothing. */
+  flex: 0 1000 auto;
   min-width: 0;
   overflow: hidden;
   padding: 1px 7px;
@@ -114,21 +120,14 @@
   text-overflow: ellipsis;
 }
 
-/* A web account's level or short model name stays whole, and the account's name gives way first: on a
-   narrow header its lead words go, and the provider's name stays. */
+/* A web account's level or short model name stays whole, so its account's name gives way first. */
 .aic-account[data-web] .aic-account-model {
   flex: none;
 }
 
-.aic-account[data-web] .aic-account-name {
-  flex: 0 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
+/* On a narrow header the lead words go for every account, and the provider's name stays. */
 @container aic-head (max-width: 300px) {
-  .aic-account[data-web] .aic-account-lead {
+  .aic-account-lead {
     display: none;
   }
 }
