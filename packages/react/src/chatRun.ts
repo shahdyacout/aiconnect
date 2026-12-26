@@ -217,6 +217,8 @@ export interface SendContext {
   keep: () => void;
   restarts: RefObject<number>;
   running: RefObject<RunningAnswer | null>;
+  // Whether the last answer failed with an error the module cannot name (showFailure).
+  unnamedFailure: RefObject<boolean>;
   setTurns: Dispatch<SetStateAction<ChatTurn[]>>;
   setFailure: Dispatch<SetStateAction<AnswerFailure | null>>;
   setBusy: Dispatch<SetStateAction<boolean>>;
@@ -270,13 +272,19 @@ async function settledReads(run: QuestionRun, context: SendContext): Promise<Rea
 // nothing to the conversation leaves its turn failed, and Try again asks it again. A run that continues a turn, after
 // Allow anyway or Try again, continues an exchange the conversation already holds.
 function showFailure(cause: unknown, run: QuestionRun, context: SendContext) {
+  const failure = answerFailure(cause, context);
+  // Whether the module can name what ended the answer (failures.ts of the core). A failure it names, such as no credit
+  // left or a provider that answered an error, is the answer's own end and stays a failure wherever the page goes next.
+  // One it cannot name, as the error a browser gives the request it cancels as the page goes, is kept as a stop when
+  // the page leaves (savedConversation.ts), so the visitor's question is kept with it.
+  context.unnamedFailure.current = failure.code === null;
   run.record.interrupted();
   if (run.record.asked && !run.record.kept) {
     run.writes.updateTurn((turn) => ({ ...turn, failed: true }));
   } else {
     run.writes.updateTurn(run.turn.takeBackText());
   }
-  context.setFailure(answerFailure(cause, context));
+  context.setFailure(failure);
 }
 
 // Keeps the messages the run added, the answer that ended it last, in place of what it saved as it went. A session

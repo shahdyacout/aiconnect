@@ -2,7 +2,8 @@
 // of a site whose every link loads a page. A played wallet answers each chat with the count of the
 // questions it was sent, so an answer after the reload shows the model read the conversation of the page before. The
 // popup the visitor left open opens again on a wide screen and stays closed on a phone, where it would cover the
-// page, New chat forgets the conversation, and two chats of one page each keep their own.
+// page, New chat forgets the conversation, and two chats of one page each keep their own. A page the visitor leaves
+// while its answer runs keeps that question for the next page, and a failure the wallet names keeps none.
 
 import { devices, expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
@@ -29,6 +30,53 @@ async function playWallet(page: Page) {
           onEvent?.({ kind: 'start', providerName: 'Claude', model: 'claude-test' });
           onEvent?.({ kind: 'text', delta: text });
           return { message: { role: 'assistant', content: text }, finishReason: 'stop', model: 'claude-test' };
+        },
+      },
+    });
+  });
+}
+
+// A played wallet whose answer streams its first words and then never ends, as an answer the page goes in the middle
+// of. The demo's wallet is a page object and not a request the browser holds, so nothing of the browser's own
+// cancels it: the reload ends the page, and `pagehide` keeps the answer as stopped, as it does for the browser's own
+// cancellation in chatRun.ts.
+async function playUnfinishedWallet(page: Page) {
+  await page.addInitScript(() => {
+    Object.assign(window, {
+      aiwallet: {
+        isAIWallet: true,
+        host: 'extension',
+        onLink: () => () => undefined,
+        request: async (method: string, _params: unknown, onEvent?: (event: unknown) => void) => {
+          if (method === 'status' || method === 'connect') {
+            return { connected: true, providerName: 'Claude', model: 'claude-test' };
+          }
+          if (method !== 'chat') {
+            return {};
+          }
+          onEvent?.({ kind: 'start', providerName: 'Claude', model: 'claude-test' });
+          onEvent?.({ kind: 'text', delta: 'Here are three calm books.' });
+          return new Promise(() => undefined);
+        },
+      },
+    });
+  });
+}
+
+// A played wallet that refuses the answer with the code of an account with no credit left, which the module names
+// (failures.ts of the core), as a wallet answers a visitor whose month's budget is spent.
+async function playRefusingWallet(page: Page) {
+  await page.addInitScript(() => {
+    Object.assign(window, {
+      aiwallet: {
+        isAIWallet: true,
+        host: 'extension',
+        onLink: () => () => undefined,
+        request: async (method: string) => {
+          if (method === 'status' || method === 'connect') {
+            return { connected: true, providerName: 'Claude', model: 'claude-test' };
+          }
+          throw Object.assign(new Error('The account has no credit left.'), { code: 'account_no_credit' });
         },
       },
     });
@@ -62,6 +110,30 @@ test('New chat forgets the kept conversation, and the next page starts empty', a
   await page.reload();
   await ask(page.locator('body'), 'A funny book', 'You asked 1 questions.');
   await expect(page.locator('.aic-question')).toHaveText([/A funny book$/]);
+});
+
+test('a question the page leaves with its answer running is kept, and the next page shows it', async ({ page }) => {
+  await playUnfinishedWallet(page);
+  await page.goto('/?module=inline');
+  const chat = page.locator('body');
+  await chat.getByRole('textbox', { name: 'Ask a question' }).fill('A calm book for tonight');
+  await chat.getByRole('button', { name: 'Send' }).click();
+  await expect(page.locator('.aic-answer').last()).toContainText('Here are three calm books.');
+  await page.reload();
+  await expect(page.locator('.aic-question')).toHaveText([/A calm book for tonight$/]);
+  await expect(page.locator('.aic-answer')).toHaveText([/Here are three calm books\./]);
+});
+
+test('an answer the wallet refused keeps no question on the next page', async ({ page }) => {
+  await playRefusingWallet(page);
+  await page.goto('/?module=inline');
+  const chat = page.locator('body');
+  await chat.getByRole('textbox', { name: 'Ask a question' }).fill('A calm book for tonight');
+  await chat.getByRole('button', { name: 'Send' }).click();
+  await expect(page.locator('.aic-error')).toBeVisible();
+  await expect(page.locator('.aic-question')).toHaveText([/A calm book for tonight$/]);
+  await page.reload();
+  await expect(page.locator('.aic-question')).toHaveCount(0);
 });
 
 test('the search bar starts empty on the next page', async ({ page }) => {

@@ -141,13 +141,16 @@ function useChatState(system: string) {
   const restartsRef = useRef(0);
   const latestTurnsRef = useRef<ChatTurn[]>(turns);
   const turnStartsRef = useRef<number[]>([]);
+  // Whether the last answer failed with an error the module cannot name (chatRun.ts): one no code of failures.ts
+  // explains, as the browser's cancellation as the page goes.
+  const unnamedFailureRef = useRef(false);
   const setTurns = useCallback((change: SetStateAction<ChatTurn[]>) => {
     latestTurnsRef.current = typeof change === 'function' ? change(latestTurnsRef.current) : change;
     setShownTurns(latestTurnsRef.current);
   }, [latestTurnsRef, setShownTurns]);
   return {
     transcriptRef, restartsRef, runningRef, activeGuardRef, approvalMemoryRef, guard, setGuard, turns, setTurns, busy,
-    setBusy, failure, setFailure, latestTurnsRef, turnStartsRef,
+    setBusy, failure, setFailure, latestTurnsRef, turnStartsRef, unnamedFailureRef,
   };
 }
 
@@ -161,7 +164,7 @@ function useRunContext(options: UseAiChatOptions, chat: ChatState, left: RefObje
   const { client, moduleMessages, failureMessages } = useAiConnect();
   const { tools, guards, toolImages = true, approval } = options;
   const { transcriptRef, turnStartsRef, restartsRef, runningRef, activeGuardRef, approvalMemoryRef } = chat;
-  const { setGuard, setTurns, setFailure, setBusy, latestTurnsRef } = chat;
+  const { setGuard, setTurns, setFailure, setBusy, latestTurnsRef, unnamedFailureRef } = chat;
   return useCallback(function contextOf(connection: SendContext['connection']): SendContext {
     activeGuardRef.current ??= createChatGuard(guards);
     setGuard(activeGuardRef.current);
@@ -180,11 +183,11 @@ function useRunContext(options: UseAiChatOptions, chat: ChatState, left: RefObje
     const conversation = conversationId();
     return { connection, toolImages, guard: activeGuardRef.current, tools, approval: chatApproval,
       transcript: transcriptRef, turns: latestTurnsRef, turnStarts: turnStartsRef, keep, restarts: restartsRef,
-      running: runningRef, setTurns, setFailure, setBusy, copy: moduleMessages,
+      running: runningRef, unnamedFailure: unnamedFailureRef, setTurns, setFailure, setBusy, copy: moduleMessages,
       failures: { client, messages: failureMessages }, ...(conversation && { conversationId: conversation }) };
   }, [client, tools, guards, toolImages, approval, moduleMessages, failureMessages, left, keep, conversationId,
-    transcriptRef, latestTurnsRef, turnStartsRef, restartsRef, runningRef, activeGuardRef, approvalMemoryRef, setGuard,
-    setTurns, setFailure, setBusy]);
+    transcriptRef, latestTurnsRef, turnStartsRef, restartsRef, runningRef, unnamedFailureRef, activeGuardRef,
+    approvalMemoryRef, setGuard, setTurns, setFailure, setBusy]);
 }
 
 // The runs a chat starts on the connection of that moment, unless the chat left the page: a question, and the last
@@ -292,13 +295,14 @@ export function useChatKeptUnder(options: UseAiChatOptions, key: string | null) 
   const { client, state } = useAiConnect();
   const chat = useChatState(system);
   const { transcriptRef, turnStartsRef, runningRef, activeGuardRef, setGuard, setTurns } = chat;
-  const { turns, busy, latestTurnsRef } = chat;
+  const { turns, busy, latestTurnsRef, unnamedFailureRef } = chat;
   const stop = useCallback(() => runningRef.current?.controller.abort(), [runningRef]);
   const left = useLeftPage(useCallback(() => runningRef.current?.controller.abort(PAGE_LEFT), [runningRef]));
   const { restored, forget, keep, conversationId } = useKeptConversation({ key, client, system, guards,
     transcript: transcriptRef,
     turnStarts: turnStartsRef, resumes: options.tools?.resume !== undefined, activeGuard: activeGuardRef, setGuard,
-    setTurns, running: { turns, busy, latestTurns: latestTurnsRef, answer: runningRef } });
+    setTurns,
+    running: { turns, busy, latestTurns: latestTurnsRef, answer: runningRef, unnamedFailure: unnamedFailureRef } });
   const contextOf = useRunContext(options, chat, left, { keep, conversationId });
   const { send, continueLast } = useRuns(contextOf, left);
   useResumedCalls(restored, chat, contextOf, left);

@@ -1,6 +1,7 @@
 // An answer the browser itself cancels as the page goes, as Safari does before `pagehide` runs (chatRun.ts): the
 // question stays in the conversation the next page takes back, with the words written so far and as stopped, where a
-// failure left the turn out of it and the visitor's question with it.
+// failure left the turn out of it and the visitor's question with it. A failure the module can name is not one of
+// those: its turn stays out wherever the page goes next, as on a page that stays.
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -48,6 +49,17 @@ const cancelledSession = (): ProviderSession => ({
   chat: async (request: ChatRequest): Promise<ChatResponse> => {
     request.onText?.(WORDS);
     throw new DOMException('The operation was aborted.', 'AbortError');
+  },
+});
+
+// A session whose answer fails the way the wallet refuses one it can name: the account that answers has no credit
+// left, which the module reads from the code of the failure (failures.ts of the core).
+const refusedSession = (): ProviderSession => ({
+  providerId: 'aiwallet',
+  model: 'm',
+  chat: async (request: ChatRequest): Promise<ChatResponse> => {
+    request.onText?.(WORDS);
+    throw Object.assign(new Error('The account has no credit left.'), { code: 'account_no_credit' });
   },
 });
 
@@ -103,5 +115,23 @@ test('a cancellation on a page that stays is a failure, and the failed turn is n
   assert.deepEqual({ stopped: Boolean(last?.stopped), failed: Boolean(last?.failed) },
     { stopped: false, failed: true });
   // No page left, so the failed turn stays out of what the tab keeps, as it did before the page-leave case existed.
+  assert.equal(tab.stored.get(SHOP), undefined);
+});
+
+test('a failure the module names stays a failure as the page goes, and its turn is not kept', async (t) => {
+  const tab = openTab(t);
+  connect(refusedSession());
+  const chat = useRenderedChat({ system: BOOKS });
+  await settle();
+  await chat.send(QUESTION);
+  const failed = useRenderedChat({ system: BOOKS });
+  // No credit left is a failure of its own, which the visitor read on the page that stayed.
+  assert.equal(failed.refusal, 'account_no_credit');
+  const last = failed.turns.at(-1);
+  assert.deepEqual({ stopped: Boolean(last?.stopped), failed: Boolean(last?.failed) },
+    { stopped: false, failed: true });
+  // The page goes after it, and the failure stays one: the question is not kept as a stop, as it was not before the
+  // page-leave case existed.
+  tab.pagehide();
   assert.equal(tab.stored.get(SHOP), undefined);
 });
