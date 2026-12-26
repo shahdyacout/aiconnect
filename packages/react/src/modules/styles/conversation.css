@@ -103,9 +103,10 @@
 }
 
 .aic-account-model {
-  /* The model gives way before the account's name: its shrink weight is the row's largest, so the name
-     keeps its room until the model is down to nothing. */
-  flex: 0 1000 auto;
+  /* The model gives way before the account's name: it takes the room the name leaves, up to its own width,
+     so the name keeps its room until the model is down to nothing. */
+  flex: 1 1 0;
+  max-width: max-content;
   min-width: 0;
   overflow: hidden;
   padding: 1px 7px;
