@@ -73,13 +73,14 @@ export interface KeptChat {
 }
 
 // What the chat shows and runs: its turns as rendered and as written last, whether an answer runs, and the answer
-// itself, with whether the last one failed with an error the module cannot name (chatRun.ts).
+// itself, with whether the last one failed with an error a browser's cancellation as the page goes gives
+// (chatRun.ts).
 interface KeptRun {
   turns: ChatTurn[];
   busy: boolean;
   latestTurns: RefObject<ChatTurn[]>;
   answer: RefObject<RunningAnswer | null>;
-  unnamedFailure: RefObject<boolean>;
+  cancelledFailure: RefObject<boolean>;
 }
 
 // What answered the page during this visit, once it took back what it may: `free` for the free answers alone,
@@ -139,8 +140,8 @@ interface SaveCall {
   answered: Answered;
   conversationId: string;
   // Whether the page is going: the answer it was streaming, and the one whose request the browser cancelled as it
-  // unloaded, are kept as stopped, so the page that shows the chat next keeps the question. A failure the module can
-  // name is not one of them (`unnamedFailure`), and its turn stays out as on a page that stays.
+  // unloaded, are kept as stopped, so the page that shows the chat next keeps the question. A failure the page leaving
+  // does not explain is not one of them (`cancelledFailure`), and its turn stays out as on a page that stays.
   left?: boolean;
 }
 
@@ -155,7 +156,7 @@ function save(key: string, kept: KeptChat, { answered, conversationId, left = fa
   const asKept = running?.asKept;
   const shown = asKept && turns.length > 0 ? turns.with(-1, asKept(turns.at(-1)!)) : turns;
   const conversation = keptConversation({ turns: shown, busy: running !== null, transcript: kept.transcript.current,
-    starts: kept.turnStarts.current }, { left, unnamedFailure: kept.running.unnamedFailure.current });
+    starts: kept.turnStarts.current }, { left, cancelled: kept.running.cancelledFailure.current });
   const { account, signInId, free } = answering;
   writeConversation(key,
     { ...conversation, open, account, ...(signInId && { signInId }), ...(free && { free }), conversationId });

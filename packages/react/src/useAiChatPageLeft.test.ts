@@ -5,6 +5,7 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { WalletRequestError } from '@tensorpass/aiconnect';
 import type { ChatRequest, ChatResponse, ProviderSession } from '@tensorpass/aiconnect';
 import { conversationKey } from './savedConversation.ts';
 import type { ChatTurn, UseAiChatOptions } from './useAiChat.ts';
@@ -63,6 +64,28 @@ const refusedSession = (): ProviderSession => ({
   },
 });
 
+// A session whose answer streams its first words and then fails as a web account's does when the browser cancels its
+// request: the cut stream reads as an interrupted answer, with the code the core gives it
+// (openAiCompatibleSession.ts, brokenStream).
+const interruptedSession = (): ProviderSession => ({
+  providerId: 'aiwallet',
+  model: 'm',
+  chat: async (request: ChatRequest): Promise<ChatResponse> => {
+    request.onText?.(WORDS);
+    throw new WalletRequestError('Claude: the stream was cut', 520, undefined, 'answer_interrupted');
+  },
+});
+
+// A session whose answer fails with the code of a provider that answered an error, which no page leaving explains.
+const providerDownSession = (): ProviderSession => ({
+  providerId: 'aiwallet',
+  model: 'm',
+  chat: async (request: ChatRequest): Promise<ChatResponse> => {
+    request.onText?.(WORDS);
+    throw new WalletRequestError('Claude answered 500', 500);
+  },
+});
+
 // Lets the settled state the effects wait for arrive.
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
@@ -103,7 +126,35 @@ test('a question whose answer the browser cancelled as the page went is kept as 
     answer) })), [{ question: QUESTION, stopped: true, answer: true }]);
 });
 
-test('a cancellation on a page that stays is a failure, and the failed turn is not kept', async (t) => {
+test('an answer a web account cancelled as the page went is kept, with the code its cut stream gives', async (t) => {
+  const tab = openTab(t);
+  connect(interruptedSession());
+  const chat = useRenderedChat({ system: BOOKS });
+  await settle();
+  await chat.send(QUESTION);
+  // The cut stream is a failure the visitor reads on the page that stays, and the browser's `pagehide` follows it.
+  const failed = useRenderedChat({ system: BOOKS });
+  assert.equal(failed.refusal, 'answer_interrupted');
+  tab.pagehide();
+  const kept: { turns: ChatTurn[] } = JSON.parse(tab.stored.get(SHOP) ?? '{"turns":[]}');
+  assert.deepEqual(kept.turns.map(({ question, stopped }) => ({ question, stopped })),
+    [{ question: QUESTION, stopped: true }]);
+});
+
+test('a failure no page leaving explains stays a failure, and its turn is not kept', async (t) => {
+  const tab = openTab(t);
+  connect(providerDownSession());
+  const chat = useRenderedChat({ system: BOOKS });
+  await settle();
+  await chat.send(QUESTION);
+  const failed = useRenderedChat({ system: BOOKS });
+  // A provider that answered an error is a failure of its own, which the visitor read on the page that stayed.
+  assert.equal(failed.refusal, 'provider_down');
+  tab.pagehide();
+  assert.equal(tab.stored.get(SHOP), undefined);
+});
+
+test('without a page leaving, a cancelled answer keeps nothing, as before', async (t) => {
   const tab = openTab(t);
   connect(cancelledSession());
   const chat = useRenderedChat({ system: BOOKS });
@@ -114,7 +165,7 @@ test('a cancellation on a page that stays is a failure, and the failed turn is n
   const last = failed.turns.at(-1);
   assert.deepEqual({ stopped: Boolean(last?.stopped), failed: Boolean(last?.failed) },
     { stopped: false, failed: true });
-  // No page left, so the failed turn stays out of what the tab keeps, as it did before the page-leave case existed.
+  // No `pagehide` here, and this test fires none: a page that stays keeps no failed turn, as it kept none before.
   assert.equal(tab.stored.get(SHOP), undefined);
 });
 

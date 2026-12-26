@@ -63,6 +63,35 @@ async function playUnfinishedWallet(page: Page) {
   });
 }
 
+// A played wallet that fails its answer on `beforeunload`, the order a browser cancels a request in as the page goes:
+// the failure reaches the chat before `pagehide`, and it carries the code a web account's cut stream gives
+// (openAiCompatibleSession.ts, brokenStream), so the next page keeps the question only if the page-leave case holds.
+async function playCancelledWallet(page: Page) {
+  await page.addInitScript(() => {
+    Object.assign(window, {
+      aiwallet: {
+        isAIWallet: true,
+        host: 'extension',
+        onLink: () => () => undefined,
+        request: (method: string, _params: unknown, onEvent?: (event: unknown) => void) => {
+          if (method === 'status' || method === 'connect') {
+            return Promise.resolve({ connected: true, providerName: 'Claude', model: 'claude-test' });
+          }
+          if (method !== 'chat') {
+            return Promise.resolve({});
+          }
+          onEvent?.({ kind: 'start', providerName: 'Claude', model: 'claude-test' });
+          onEvent?.({ kind: 'text', delta: 'Here are three calm books.' });
+          return new Promise((_kept, failed) => {
+            window.addEventListener('beforeunload', () => failed(Object.assign(new Error('The stream was cut.'),
+              { code: 'answer_interrupted', status: 520 })), { once: true });
+          });
+        },
+      },
+    });
+  });
+}
+
 // A played wallet that refuses the answer with the code of an account with no credit left, which the module names
 // (failures.ts of the core), as a wallet answers a visitor whose month's budget is spent.
 async function playRefusingWallet(page: Page) {
@@ -123,6 +152,19 @@ test('a question the page leaves with its answer running is kept, and the next p
   await expect(page.locator('.aic-question')).toHaveText([/A calm book for tonight$/]);
   await expect(page.locator('.aic-answer')).toHaveText([/Here are three calm books\./]);
 });
+
+test('an answer the browser cancelled as the page went keeps the question, with the code a web account gives',
+  async ({ page }) => {
+    await playCancelledWallet(page);
+    await page.goto('/?module=inline');
+    const chat = page.locator('body');
+    await chat.getByRole('textbox', { name: 'Ask a question' }).fill('A calm book for tonight');
+    await chat.getByRole('button', { name: 'Send' }).click();
+    await expect(page.locator('.aic-answer').last()).toContainText('Here are three calm books.');
+    await page.reload();
+    await expect(page.locator('.aic-question')).toHaveText([/A calm book for tonight$/]);
+    await expect(page.locator('.aic-answer')).toHaveText([/Here are three calm books\./]);
+  });
 
 test('an answer the wallet refused keeps no question on the next page', async ({ page }) => {
   await playRefusingWallet(page);

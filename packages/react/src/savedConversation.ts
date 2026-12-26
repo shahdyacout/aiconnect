@@ -33,11 +33,13 @@
 // that added none, as a question the guard stopped or an answer stopped before the model asked for a tool, keeps an
 // empty one. The files the visitor attached and the images the tools returned give way to notes, since one photo
 // would fill the storage; their chips keep their name and size. A turn that failed stays out, and an answer still
-// streaming when the page left is kept as stopped, as is the turn whose answer ended with an error the module cannot
-// name as the page went (`Keeping`): the browser cancelled its request as it unloaded, whatever error that gave, and
-// the page that shows the chat next keeps the question rather than losing it with the failure. A failure the module
-// names, such as no credit left or a provider that answered an error, is the answer's own end: its turn stays out
-// wherever the page goes next, as on a page that stays. A call the page left before its result came reads back with the
+// streaming when the page left is kept as stopped, as is the turn whose answer ended with an error the page leaving
+// explains (`Keeping`): the browser cancelled its request as it unloaded, and the page that shows the chat next keeps
+// the question rather than losing it with the failure. Those are the errors a web account's cut request gives, an
+// interrupted answer after its first words or a provider it could not reach before them, and an error no code
+// explains, as the wallet's own page gives (chatRun.ts). A failure any other code names, such as no credit left or a
+// provider that answered an error, is the answer's own end: its turn stays out wherever the page goes next, as on a
+// page that stays. A call the page left before its result came reads back with the
 // interrupted result (interruptedCalls.ts), unless the chat's tool source can resume it: the calls of the last answer
 // then read back waiting for their result. A call that repeats the id of an earlier answer's call, as 0.1.26 could
 // keep one, reads back under an id of its own (keptCallIds.ts). Past `SAVED_CONVERSATION_LIMIT` characters the oldest
@@ -143,20 +145,20 @@ function turnWithoutFiles(turn: ChatTurn): ChatTurn {
 }
 
 // Why a conversation is kept: whether the page is going, and whether the answer that failed there ended with an error
-// the module cannot name (chatRun.ts).
+// the page leaving explains, such as the one a browser gives the request it cancels as it unloads (chatRun.ts).
 export interface Keeping {
   left?: boolean;
-  unnamedFailure?: boolean;
+  cancelled?: boolean;
 }
 
 // The conversation as it is kept: each turn with its exchange, the failed ones left out with theirs, which hold no
 // message, an answer still streaming flagged as stopped, and the files and the tools' images as notes. A turn whose
-// answer ended with an error the module cannot name as the page went is stopped too, and kept with its question.
+// answer ended with an error the page leaving explains as the page went is stopped too, and kept with its question.
 export function keptConversation({ turns, transcript, starts, busy }: RunningConversation,
-  { left = false, unnamedFailure = false }: Keeping = {}):
+  { left = false, cancelled = false }: Keeping = {}):
   Pick<SavedConversation, 'turns' | 'exchanges'> {
   const last = turns.at(-1);
-  const ended = turns.length > 0 && (busy || (left && unnamedFailure && last?.failed))
+  const ended = turns.length > 0 && (busy || (left && cancelled && last?.failed))
     ? turns.with(-1, { ...last!, stopped: true, failed: undefined })
     : turns;
   const messages = toolResultsForModel(transcript, false)
