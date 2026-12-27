@@ -93,7 +93,8 @@ export function ChatFrame({ module, chat, fieldRef, layer = ALWAYS_SHOWN, ...hea
               toolLabels={module.toolLabels} renderToolResults={module.renderToolResults}
               approvalDetails={module.approvalDetails} />
             {module.approval ? <ApprovalAlert chat={chat} labels={module.toolLabels} /> : null}
-            <Composer key={box} busy={chat.busy} held={Boolean(chat.pendingQuestion) || freeHeld(state)}
+            <Composer key={box} busy={chat.busy}
+              held={Boolean(chat.pendingQuestion) || (freeHeld(state) && chat.turns.length === 0)}
               placeholder={module.placeholder ?? moduleMessages.placeholder} onSend={chat.ask}
               onStop={chat.stop} fieldRef={fieldRef} attachments={attachments.policy ? attachments : undefined}
               reads={chat.reads} account={account} dictation={chat.dictation}

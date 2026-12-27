@@ -93,10 +93,10 @@ test('a page that reloads knows the free answers answered a question there, so t
     const first = freeAnswers(played);
     await first.free.confirm();
     await tick();
-    assert.equal(first.free.state()?.answered, undefined);
+    assert.equal(first.free.state()?.answered, false);
     const answered = await first.free.session().chat(question);
     assert.equal(answered.finishReason, 'stop');
-    assert.equal((first.free.state() as { answered?: boolean }).answered, undefined);
+    assert.equal(first.free.state()?.answered, true);
     // The next page of the site keeps the count and the fact that a question was answered here.
     const later = freeAnswers(played, first.storage);
     later.free.confirm();

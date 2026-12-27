@@ -219,6 +219,32 @@ test.describe('a free question before the gateway answered', () => {
   });
 });
 
+test.describe('a visitor whose conversation came back', () => {
+  test.use({ userAgent: CHROME });
+
+  // A chat with a question in it asks the next one: the hold is for the line the page has not shown yet, not for a
+  // visitor who already asked and came back to their conversation (#984).
+  test('a visitor whose conversation came back asks a second question after a reload', async ({ page, context }) => {
+    await playFreeAnswers(context, { left: 3 });
+    await asVisitorBrowser(page);
+    await page.goto(`/?module=inline&siteKey=${SITE_KEY}`);
+    await expect(page.locator('.aic-free-intro')).toBeVisible();
+    await ask(page, 'A calm book');
+    await expect(page.locator('.aic-answer')).toHaveText('Try Piranesi.');
+    // The count the answer brought is kept for the next page, and with it the fact that a question was answered here.
+    await expect(page.locator('.aic-free-left')).toHaveText('2 free answers left on this site');
+    // The next page of the site, once its wallet check is over.
+    await page.reload();
+    await page.waitForTimeout(1500);
+    await expect(page.locator('.aic-question')).toHaveText([/A calm book$/]);
+    // The next question is the visitor's to ask, as on main: the box takes it and Send is theirs.
+    await page.getByRole('textbox', { name: 'Ask a question' }).fill('Another one');
+    await expect(page.getByRole('button', { name: 'Send' })).toBeEnabled();
+    await page.getByRole('button', { name: 'Send' }).click();
+    await expect(page.locator('.aic-answer')).toHaveCount(2);
+  });
+});
+
 test.describe('a visitor whose free answers end in the middle of an answer', () => {
   test.use({ userAgent: CHROME });
 

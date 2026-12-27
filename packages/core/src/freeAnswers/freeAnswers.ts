@@ -59,7 +59,8 @@ export type FreeAnswersState =
   // `confirmed` says whether this page's visit asked the gateway and heard it, which a count kept from an earlier
   // visit does not: the chat promises the free answers on that answer alone (#984). `asking` says the ask is out and
   // unanswered, which the empty conversation shows as the line's own room, so nothing promises and nothing jumps.
-  | { session: ProviderSession; left: number | null; confirmed: boolean; asking: boolean; ended?: undefined }
+  | { session: ProviderSession; left: number | null; confirmed: boolean; asking: boolean; answered: boolean;
+    ended?: undefined }
   // The free answers ended on this page, for the reason of `ended`, with whether they answered anything on this page:
   // a visitor whose first question was refused is invited to ask their first question, one who asked before is not.
   | { session?: undefined; left: 0; ended: WalletFailureCode; answered: boolean };
@@ -183,7 +184,8 @@ export class FreeAnswers {
     if (this.ended) {
       return { left: 0, ended: this.ended, answered: this.answered };
     }
-    return { session: this.session(), left: this.left, confirmed: this.confirmed, asking: this.asking !== null };
+    return { session: this.session(), left: this.left, confirmed: this.confirmed, asking: this.asking !== null,
+      answered: this.answered };
   }
 
   // Asks the gateway whether this site gives free answers, once, when the connection step shows: the chat says the
