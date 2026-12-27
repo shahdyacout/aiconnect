@@ -85,16 +85,17 @@ const en: WebAccountMessages = {
     failed: 'TensorPass did not send its plans. Try again.',
   },
   free: {
-    intro: 'This site answers your first questions for free. No sign in needed.',
+    intro: 'This site answers your first few questions for free, with no sign in. Free AI models write the answers, '
+      + 'and their providers may use your question for training.',
     left: '{count} free answers left on this site',
     leftOne: '1 free answer left on this site',
     title: 'Keep the conversation going',
     used: 'You have used the free answers of this site. Sign in with TensorPass for 5 free answers a '
-      + 'week on every site that uses it.',
+      + 'week, counted across every site that uses it.',
     busy: 'Free answers are paused on this site for today. Sign in with TensorPass for 5 free answers '
-      + 'a week on every site that uses it.',
-    refused: 'Free answers are not available here. Sign in with TensorPass for 5 free answers a week on every site'
-      + ' that uses it.',
+      + 'a week, counted across every site that uses it.',
+    refused: 'Free answers are not available here. Sign in with TensorPass for 5 free answers a week,'
+      + ' counted across every site that uses it.',
     continueWith: 'Continue with TensorPass',
     ownAi: 'Or use your own AI',
   },
@@ -132,17 +133,18 @@ const fr: WebAccountMessages = {
     failed: 'TensorPass n\'a pas envoyé ses abonnements. Réessayez.',
   },
   free: {
-    intro: 'Ce site répond gratuitement à vos premières questions, sans connexion.',
+    intro: 'Ce site répond gratuitement à vos premières questions, sans connexion. Des modèles d\'IA gratuits rédigent '
+      + 'les réponses, et leurs fournisseurs peuvent utiliser votre question pour entraîner leurs modèles.',
     left: 'Encore {count} réponses gratuites sur ce site',
     leftOne: 'Encore 1 réponse gratuite sur ce site',
     title: 'Continuez la conversation',
     used: 'Vous avez utilisé les réponses gratuites de ce site. Connectez-vous avec TensorPass pour '
-      + 'recevoir 5 réponses gratuites par semaine sur tous les sites qui l\'utilisent.',
+      + 'recevoir 5 réponses gratuites par semaine, décomptées sur tous les sites qui l\'utilisent.',
     busy: 'Les réponses gratuites de ce site sont en pause pour aujourd\'hui. Connectez-vous avec '
-      + 'TensorPass pour recevoir 5 réponses gratuites par semaine sur tous les sites qui '
+      + 'TensorPass pour recevoir 5 réponses gratuites par semaine, décomptées sur tous les sites qui '
       + 'l\'utilisent.',
     refused: 'Les réponses gratuites ne sont pas disponibles ici. Connectez-vous avec TensorPass pour recevoir 5'
-      + ' réponses gratuites par semaine sur tous les sites qui l\'utilisent.',
+      + ' réponses gratuites par semaine, décomptées sur tous les sites qui l\'utilisent.',
     continueWith: 'Continuer avec TensorPass',
     ownAi: 'Ou utilisez votre propre IA',
   },
@@ -179,15 +181,17 @@ const he: WebAccountMessages = {
     failed: 'TensorPass לא שלח את המנויים. נסו שוב.',
   },
   free: {
-    intro: 'האתר הזה עונה בחינם על השאלות הראשונות שלכם, בלי להתחבר.',
+    intro: 'האתר הזה עונה בחינם על השאלות הראשונות שלכם, בלי להתחבר. מודלים חינמיים של בינה מלאכותית כותבים את '
+      + 'התשובות, והספקים שלהם עשויים להשתמש בשאלה שלכם לאימון המודלים שלהם.',
     left: 'נותרו {count} תשובות חינמיות באתר הזה',
     leftOne: 'נותרה תשובה חינמית אחת באתר הזה',
     title: 'המשיכו את השיחה',
-    used: 'השתמשתם בתשובות החינמיות של האתר הזה. התחברו עם TensorPass כדי לקבל 5 תשובות חינמיות בשבוע '
-      + 'בכל אתר שמשתמש בו.',
+    used: 'השתמשתם בתשובות החינמיות של האתר הזה. התחברו עם TensorPass כדי לקבל 5 תשובות חינמיות בשבוע, '
+      + 'משותפות בכל האתרים שמשתמשים בו.',
     busy: 'התשובות החינמיות באתר הזה מושהות להיום. התחברו עם TensorPass כדי לקבל 5 תשובות חינמיות '
-      + 'בשבוע בכל אתר שמשתמש בו.',
-    refused: 'תשובות חינמיות אינן זמינות כאן. התחברו עם TensorPass כדי לקבל 5 תשובות חינמיות בשבוע בכל אתר שמשתמש בו.',
+      + 'בשבוע, משותפות בכל האתרים שמשתמשים בו.',
+    refused: 'תשובות חינמיות אינן זמינות כאן. התחברו עם TensorPass כדי לקבל 5 תשובות חינמיות בשבוע, '
+      + 'משותפות בכל האתרים שמשתמשים בו.',
     continueWith: 'המשיכו עם TensorPass',
     ownAi: 'או השתמשו בבינה המלאכותית שלכם',
   },
@@ -224,16 +228,17 @@ const ar: WebAccountMessages = {
     failed: 'لم يرسل TensorPass اشتراكاته. أعد المحاولة.',
   },
   free: {
-    intro: 'يجيب هذا الموقع مجانًا عن أسئلتك الأولى، دون تسجيل الدخول.',
+    intro: 'يجيب هذا الموقع مجانًا عن أسئلتك الأولى، دون تسجيل الدخول. تكتب الإجابات نماذج ذكاء اصطناعي مجانية، وقد '
+      + 'يستخدم مزوّدوها سؤالك في تدريب نماذجهم.',
     left: 'تبقّى لك {count} من الإجابات المجانية على هذا الموقع',
     leftOne: 'تبقّت لك إجابة مجانية واحدة على هذا الموقع',
     title: 'تابع المحادثة',
     used: 'لقد استخدمت الإجابات المجانية لهذا الموقع. سجّل الدخول عبر TensorPass لتحصل على 5 إجابات '
-      + 'مجانية أسبوعيًا على كل موقع يستخدمه.',
+      + 'مجانية أسبوعيًا، تُحتسب على كل المواقع التي تستخدمه.',
     busy: 'الإجابات المجانية متوقفة على هذا الموقع لهذا اليوم. سجّل الدخول عبر TensorPass لتحصل على 5 '
-      + 'إجابات مجانية أسبوعيًا على كل موقع يستخدمه.',
+      + 'إجابات مجانية أسبوعيًا، تُحتسب على كل المواقع التي تستخدمه.',
     refused: 'الإجابات المجانية غير متوفرة هنا. سجّل الدخول عبر TensorPass لتحصل على 5 إجابات مجانية'
-      + ' أسبوعيًا على كل موقع يستخدمه.',
+      + ' أسبوعيًا، تُحتسب على كل المواقع التي تستخدمه.',
     continueWith: 'المتابعة باستخدام TensorPass',
     ownAi: 'أو استخدم ذكاءك الاصطناعي الخاص',
   },
@@ -268,13 +273,13 @@ const zh: WebAccountMessages = {
     failed: 'TensorPass 没有发送订阅信息。请重试。',
   },
   free: {
-    intro: '本网站免费回答你的前几个问题，无需登录。',
+    intro: '本网站免费回答你的前几个问题，无需登录。回答由免费的 AI 模型撰写，其提供商可能会将你的问题用于训练模型。',
     left: '本网站还剩 {count} 个免费回答',
     leftOne: '本网站还剩 1 个免费回答',
     title: '继续这段对话',
-    used: '你已用完本网站的免费回答。使用 TensorPass 登录，即可在每个使用它的网站上每周获得 5 个免费回答。',
-    busy: '本网站今天的免费回答已暂停。使用 TensorPass 登录，即可在每个使用它的网站上每周获得 5 个免费回答。',
-    refused: '这里无法使用免费回答。使用 TensorPass 登录，即可在每个使用它的网站上每周获得 5 个免费回答。',
+    used: '你已用完本网站的免费回答。使用 TensorPass 登录，即可每周获得 5 个免费回答，在所有使用它的网站之间共享。',
+    busy: '本网站今天的免费回答已暂停。使用 TensorPass 登录，即可每周获得 5 个免费回答，在所有使用它的网站之间共享。',
+    refused: '这里无法使用免费回答。使用 TensorPass 登录，即可每周获得 5 个免费回答，在所有使用它的网站之间共享。',
     continueWith: '使用 TensorPass 继续',
     ownAi: '或使用你自己的 AI',
   },
