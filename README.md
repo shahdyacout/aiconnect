@@ -20,7 +20,7 @@
 
 ## Add it to your site
 
-Start with the site's TensorPass site key, which [The site key](#the-site-key) covers. One command creates it, after you sign in to TensorPass in the browser it opens. The command needs [Node.js](https://nodejs.org), which brings `npx`. Without Node.js, create the same key on the page Your sites at https://plan.tensorpass.app/sites.
+Start by getting a TensorPass site key for your website (see [The site key](#the-site-key)). One command creates it, after you sign in to TensorPass in the browser it opens. The command needs [Node.js](https://nodejs.org), which brings `npx`. Without Node.js, create the same key on the page Your sites at https://plan.tensorpass.app/sites.
 
 ```bash
 npx @tensorpass/aiconnect site-key shop.example
@@ -131,7 +131,7 @@ The [introduction](https://tensorpass.app/docs) describes a whole visit step by 
 
 ## Packages
 
-The SDK is four packages under the `@tensorpass` scope, plus a demo, two examples, a WordPress plugin and a Claude Code plugin.
+The SDK is four packages under the `@tensorpass` scope, plus a demo, three examples, a WordPress plugin and a Claude Code plugin.
 
 | Package | What it gives your site |
 | --- | --- |
@@ -142,6 +142,7 @@ The SDK is four packages under the `@tensorpass` scope, plus a demo, two example
 | `apps/demo` | A bookshop playground on port 4605, with every module at `?module=panel`, `popup`, `inline`, `page` or `search`, and the Web Components at `/elements.html`. |
 | `examples/web-components` | A plain HTML page with a chat and a bookshop MCP server. It opens in StackBlitz. |
 | `examples/vue` | A Vue 3 app with a chat on `@tensorpass/aiconnect` and a bookshop MCP server, the running version of the Vue quickstart. |
+| `examples/nextjs` | A Next.js App Router bookshop with the side panel in a client component and a stateless MCP route. |
 | `integrations/wordpress` | The WordPress plugin: the chat as a block and a shortcode, and the site's posts served as an MCP server. |
 | `integrations/claude-code` | The Claude Code plugin: the five skills in its `skills` folder and the two TensorPass MCP servers. |
 
@@ -265,7 +266,7 @@ With the Web Components, one script tag adds every module to a page, and no buil
   system="You answer questions about this site."></aiconnect-chat>
 ```
 
-To self-host instead, serve `dist/aiconnect-elements.js` from the npm package `@tensorpass/aiconnect-elements` with your site's files and point the script tag at it, for example `src="/aiconnect-elements.js"`. Version 0.1.27 weighs 1,047 KB on jsDelivr, about 302 KB with gzip, measured on 24 December 2026. A page with a tight script budget can load `aiconnect-loader.js` first. This file, under 10 KB and about 4 KB with gzip, draws the chat's button and loads the full script when the visitor points at the button or presses it. The [Web Components guide](https://tensorpass.app/docs/modules/web-components) lists every attribute.
+To self-host instead, serve `dist/aiconnect-elements.js` from the npm package `@tensorpass/aiconnect-elements` with your site's files and point the script tag at it, for example `src="/aiconnect-elements.js"`. A page whose elements name an MCP server also needs `dist/aiconnect-mcp.js` of the same release in the same folder, since the script loads it there on the first question. When that folder is on another host than the page, its server must send the `Access-Control-Allow-Origin` header with the file, as jsDelivr does, or each question fails. Version 0.1.27 weighs 1,047 KB on jsDelivr, about 302 KB with gzip, measured on 24 December 2026. A page with a tight script budget can load `aiconnect-loader.js` first. This file, under 10 KB and about 4 KB with gzip, draws the chat's button and loads the full script when the visitor points at the button or presses it. The [Web Components guide](https://tensorpass.app/docs/modules/web-components) lists every attribute.
 
 When your site's data should answer, add your MCP server's address as `mcp` on each element:
 
@@ -319,6 +320,36 @@ A static site without an MCP server gives the chat its tools through the element
 ```
 
 When `callTool` throws, the model reads the exception as a `Tool error: ` result.
+
+The element's `renderToolResults` property draws your own cards for a turn's tool results, under the answer. It takes the turn and `{ attachments }`, the files the visitor added so far, and returns a DOM node, or `null` to draw nothing.
+
+```html
+<script>
+  document.querySelector('aiconnect-chat').renderToolResults = (turn) => {
+    const search = turn.tools.find(({ call }) => call.name === 'search_books');
+    if (!search?.result) {
+      return null;
+    }
+    let books;
+    try {
+      books = JSON.parse(search.result);
+    } catch {
+      // A search that failed, or that answers in plain text such as "No book matches", has no cards.
+      return null;
+    }
+    const list = document.createElement('ul');
+    list.className = 'book-cards';
+    for (const book of books) {
+      const card = document.createElement('li');
+      card.textContent = `${book.title}, ${book.author}`;
+      list.append(card);
+    }
+    return list;
+  };
+</script>
+```
+
+The node becomes a child of the element, so your page's own styles reach it. Fill it with `textContent`, since a tool's result may hold text a visitor wrote. The element calls the function again at each piece of the answer. The card in place stays, with the focus and what the visitor typed in it, while the function draws the same markup from the same results. A function that throws draws nothing and leaves the error in the console.
 
 A page built with plain JavaScript and a bundler can use `AiConnect` and `runConversation` without React. The [JavaScript quickstart](https://tensorpass.app/docs/quickstart/javascript) shows how to build the connect button and the chat yourself.
 
@@ -613,7 +644,7 @@ The interface modules are ready made AI interfaces that connect to the visitor's
 | A full page AI mode | `AiChatPage` | `<aiconnect-chat variant="page">` |
 | A search bar that answers | `AiSearch` | `<aiconnect-search>` |
 
-Each module streams the answer and shows each tool call while it runs. A web address in the answer becomes a link labelled with its host and path, and the guards check it as they check every link. The header names the account and the model that answer. Since 0.1.11, a fenced code block in an answer is drawn as a monospaced block with its language and a Copy code button, and it scrolls sideways inside the module. A Stop button ends an answer early. When neither the visitor's AI nor [free answers](#free-answers-need-the-site-key) are available, the modules offer to connect. A question asked then stays on screen and goes out once the visitor connects.
+Each module streams the answer and shows each tool call while it runs. Once the answer ends, two finished calls or more fold into one line, such as "5 steps done", which opens their list. A call that failed, that the visitor approved or whose outcome is unknown keeps its own line. A web address in the answer becomes a link labelled with its host and path, and the guards check it as they check every link. The header names the account and the model that answer. Since 0.1.11, a fenced code block in an answer is drawn as a monospaced block with its language and a Copy code button, and it scrolls sideways inside the module. A Stop button ends an answer early. When neither the visitor's AI nor [free answers](#free-answers-need-the-site-key) are available, the modules offer to connect. A question asked then stays on screen and goes out once the visitor connects.
 
 On a screen up to 640 pixels wide, the side panel and the popup take the whole screen. While they are open there, the page behind them holds its scroll and its position, so a swipe on the module leaves the page in place, and the module sits on the part of the screen the keyboard leaves visible. On a touch screen, opening a module focuses the module itself, and the keyboard opens when the visitor taps the question box. On a wider screen, the page beside the panel and the popup stays usable. The full page mode holds the page's scroll on every screen. A site needs no scroll lock of its own around them.
 
@@ -630,10 +661,11 @@ While a module takes the whole screen, Back on an Android phone closes it and le
 | `toolImages` | On unless `false`: the images your tools return reach a model that reads them. The Web Components take `tool-images="false"`. See [Images in tool results](#images-in-tool-results). |
 | `approval` | Tool approval: `'ask'`, `'auto'`, `'trust'` or a policy with rules, and with the site's `verifyAction` and `requestCosign` for `verify` and `cosign` rules. Off when left out. See [Tool approval](#tool-approval). |
 | `approvalDetails` | What a call that waits for the visitor will do, drawn from your data. Without it, the card shows each argument the call sends as a labelled field, null and an empty text included. |
-| `renderToolResults` | Your own cards for a turn's tool results. Its second argument holds every file the visitor added so far. |
+| `renderToolResults` | Your own cards for a turn's tool results. Its second argument holds every file the visitor added so far. On a Web Component it is a property that returns a DOM node. See [Web Components quickstart](#web-components-quickstart-for-sites-without-react). |
 | `credit` | The TensorPass mark and the line "AI features powered by TensorPass" under the question box, in the page's language, linked to TensorPass with your host as the source. `{ href }` points the link at your own page. Inside the TensorPass app, where the visitor already is, it is left out. |
 | `footer` | Your own line under the question box, such as a privacy note, drawn before the credit. Nothing is drawn without it. |
 | `attachments` | Images, PDFs and text files the visitor drops, pastes or attaches, and dictation. `{}` takes every kind. A file the visitor attaches, such as a list someone else wrote, can ask the model for a tool call, as a tool's result can, so a site that turns attachments on and has a tool that writes data or spends money needs an approval rule for that tool (see [Tool approval](#tool-approval)). |
+| `visitor` | Who is signed in to your site's accounts: your own ID for them, `null` when nobody is, and left out while your page does not know yet. A visitor who signs out, or whom another one replaces, leaves no conversation and no approval behind. The Web Components take `visitor="<id>"`, and `visitor=""` when nobody is signed in. See [Sites with their own accounts](#sites-with-their-own-accounts). |
 | `analytics` | A name for the module's actions in your click analytics. |
 
 The [modules guide](https://tensorpass.app/docs/modules) documents each form and its opening options.
@@ -649,6 +681,28 @@ Every chat keeps its conversation for the rest of the tab's visit. On a site whe
 5. The files the visitor attached are kept as their name and size, without their data, and so are the images your tools returned. An answer that failed before the model asked for any tool is left out. An answer that failed, was stopped, was blocked by the guards or was still running when the visitor left keeps the calls and results saved before, so the next page's model reads that an order was placed. An answer the guards blocked is kept as your safe answer. Each turn is kept with the messages it added to the conversation, so the next page shows the turns its model reads, whatever became of their calls: run, declined, refused by a `deny` rule or interrupted. Past one million characters, the oldest turns give way with their messages.
 6. The conversation is forgotten when the visitor presses New chat, and when a page that was connected during the visit loses the connection: the visitor signs out of a web account or disconnects your site in the wallet. A sign out of a web account on any page of the tab or in another tab, a sign in its provider ended and another sign in that replaced it forget every conversation the tab kept for that sign in, on the first page under `AiConnectProvider` that sees it, whatever chat that page shows. The modules and `useAiChat` start the chat again as the sign in that answered it ends. A second sign in ends nothing while it runs: a visitor who cancels it keeps the chat, and the chat starts again once the new sign in is stored. The chat drops its turns and stops the answer it was running, and the modules empty the text and the files of their question box and the question of the search bar. The session of the sign in that ended sends no request after it ended, so a tool loop still running sends the next visitor's account none of the conversation. A chat React kept hidden in an `Activity`, as Next.js does with Cache Components, starts again once it is shown. A chat on a page the browser gives back from its back/forward cache starts again as the page shows. A page that has not connected yet keeps the conversation and takes it back once it connects. A page that loads while the wallet is locked answers `disconnected` until the visitor unlocks it, and an Android phone answers `noWallet` until the TensorPass app answers the page. The browser keeps `sessionStorage` on disk with the tab, so a tab reopened with Ctrl+Shift+T or Cmd+Shift+T, and a browser that restores its last session, take the conversation back.
 `useAiChat` returns `restored`, true once the page took a conversation back. A turn whose answer failed before the model asked for any tool carries `failed: true`.
+
+### Sites with their own accounts
+
+Two people can use one computer after each other with the same AI Wallet, or both with the free answers. The AI account is then the same for both, so a site whose visitors sign in tells the chat who is signed in with `visitor`.
+
+```tsx
+// `session` is undefined while the page reads it, and `session.user` is null when nobody is signed in.
+<AiChatPanel system={system} mcp="/api/mcp" visitor={session && (session.user?.id ?? null)} />
+```
+
+```html
+<aiconnect-chat variant="panel" mcp="/api/mcp" system="…" visitor="u_4821"></aiconnect-chat>
+<aiconnect-chat variant="panel" mcp="/api/mcp" system="…" visitor=""></aiconnect-chat> <!-- nobody is signed in -->
+```
+
+1. The record names the visitor it was kept for, and a page gives it back to that visitor alone. A page with another visitor, or with none, forgets it. This holds in every tab of your site as its page loads, and after a session that ended with no sign out.
+2. On a page that stays, the chat starts again as its visitor signs out or another one signs in. It drops its turns, the calls the visitor chose to always approve, the question not sent yet and its files, and it stops the answer it was running.
+3. A conversation started before the visitor signed in goes on with them.
+4. While `visitor` is left out, the page shows and sends nothing of a conversation kept for someone, and leaves it for the page that tells. Give `null` once your page knows that nobody is signed in.
+5. Give `visitor` on every page that shows the chat, with an ID that means nothing outside your site. It stays in the browser: the chat keeps it in the tab's `sessionStorage` and sends it to no model and no server.
+
+`useAiChat` and the search bar take the same `visitor`. The WordPress plugin gives it by itself.
 
 ## Theming with the `--aic-*` tokens
 
@@ -717,7 +771,7 @@ export function Site({ client }: { client: AiConnect }) {
 }
 ```
 
-Dictation follows the built in `locale`, so on a page in another language it still listens for English (#354). A page that turns on `attachments` there can keep the microphone off with `attachments={{ voice: false }}`.
+Dictation listens in the language of the page's `<html lang>` when it is none of the five, so set it to yours, such as `am` or `pt-BR`. Without a region, dictation takes the one of the visitor's browser languages, else the language's most common one. Where the visitor's browser does not recognize your language, keep the microphone off with `attachments={{ voice: false }}`.
 
 ## Failures the visitor reads
 
@@ -882,8 +936,8 @@ Desktop Chrome, Edge, Brave and Opera run the same build from the Chrome Web Sto
 | Chrome, Edge, Brave or Opera on a computer | "Add to Chrome", or the name of the visitor's browser | [Chrome Web Store](https://chromewebstore.google.com/detail/ai-wallet/gkmgamdkmlidbjfmheeghkcjdofdafge) |
 | Firefox on a computer | "Add to Firefox" | [Firefox Add-ons](https://addons.mozilla.org/en-US/firefox/addon/ai-wallet/) |
 | Safari on a Mac | "Add to Safari", which opens https://tensorpass.app/wallet?browser=safari, and a line on Always Allow on Every Website for a visitor who already added the wallet | The App Store's iPad build of the TensorPass app, Designed for iPad and Not verified for macOS; the app built for the Mac is not on the store yet |
-| Safari on an iPhone or an iPad | "Get the TensorPass app", and the same Always Allow line, which on an iPhone starts from Safari's Page Menu button. On an iPad presenting as a Mac, "Open in AI Wallet" too, since Firefox on an iPad sends the same user agent and gets this step | [App Store](https://apps.apple.com/app/tensorpass/id6840627315), iOS and iPadOS 27.2 or later |
-| Chrome, Firefox, Edge or another browser on an iPhone, and Chrome, Edge or another browser on an iPad | "Open in Safari" and "Open in AI Wallet" on iOS 17 and later, "Open in AI Wallet" alone before, and alone on an iPad presenting as a Mac, the default, whose user agent names no iPadOS version | The TensorPass app |
+| Safari on an iPhone or an iPad | "Get the TensorPass app", and the same Always Allow line, which on an iPhone starts from Safari's Page Menu button. On an iPad presenting as a Mac, "Open in TensorPass" too, since Firefox on an iPad sends the same user agent and gets this step | [App Store](https://apps.apple.com/app/tensorpass/id6840627315), iOS and iPadOS 27.2 or later |
+| Chrome, Firefox, Edge or another browser on an iPhone, and Chrome, Edge or another browser on an iPad | "Open in Safari" and "Open in TensorPass" on iOS 17 and later, "Open in TensorPass" alone before, and alone on an iPad presenting as a Mac, the default, whose user agent names no iPadOS version | The TensorPass app |
 | Chrome, Samsung Internet, Edge, Opera, Brave or another Chromium browser on Android | "Use TensorPass", which opens the TensorPass app, or its Google Play listing when the app is missing | [Google Play](https://play.google.com/store/apps/details?id=app.tensorpass.aiwallet) |
 | Firefox for Android | "Add to Firefox" | [Firefox Add-ons](https://addons.mozilla.org/en-US/firefox/addon/ai-wallet/) |
 | A web view inside another app | "Install AI Wallet", which opens https://tensorpass.app/wallet | None in the web view |

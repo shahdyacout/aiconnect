@@ -20,6 +20,8 @@ The `credit` attribute draws the TensorPass credit under the question box, left 
 
 `dist/aiconnect-loader.js`, under 10 KB and about 4 KB with gzip, loads the script only when the visitor reaches for a chat. `dist/aiconnect-callback.js` is the sign in return page's script.
 
+`dist/aiconnect-mcp.js` is the MCP client, which the script loads from its own folder on the first question to a site's MCP server. If you host the script yourself, host this file beside it, of the same release. When that folder is on another host than the page, send the `Access-Control-Allow-Origin` header with it, as jsDelivr does.
+
 Docs: https://tensorpass.app/docs/modules/web-components.
 
 Apache License 2.0. The names AI Connect, AI Wallet and TensorPass and the TensorPass mark are not licensed.
