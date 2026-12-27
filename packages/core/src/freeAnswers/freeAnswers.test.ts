@@ -155,7 +155,7 @@ test('a refusal at the ask ends the free answers before any question, and the in
   free.confirm();
   await tick();
   assert.deepEqual(calls, ['/_plan/free/challenge']);
-  assert.deepEqual(free.state(), { left: 0, ended: 'free_refused' });
+  assert.deepEqual(free.state(), { left: 0, ended: 'free_refused', answered: false });
   assert.match(storage.getItem(FREE_ANSWERS_KEY) ?? '', /"ended":"free_refused"/);
 });
 
@@ -226,11 +226,11 @@ test('the last answer ends the free answers, and a page opened later knows it wi
   const played: Played = { left: 1, calls: [] };
   const { free, storage } = freeAnswers(played);
   await free.state()!.session!.chat(question);
-  assert.deepEqual(free.state(), { left: 0, ended: 'free_used' });
+  assert.deepEqual(free.state(), { left: 0, ended: 'free_used', answered: true });
   assert.equal(answeringState({ status: 'noWallet', free: free.state() }), null);
 
   const later = freeAnswers({ left: 3, calls: [] }, storage);
-  assert.deepEqual(later.free.state(), { left: 0, ended: 'free_used' });
+  assert.deepEqual(later.free.state(), { left: 0, ended: 'free_used', answered: false });
 });
 
 test('a refusal of the gateway ends the free answers with its code until its retry-after', async () => {
@@ -238,7 +238,7 @@ test('a refusal of the gateway ends the free answers with its code until its ret
   const storage = mapStorage();
   const { free } = freeAnswers(played, storage);
   await assert.rejects(free.state()!.session!.chat(question), { code: 'free_used' });
-  assert.deepEqual(free.state(), { left: 0, ended: 'free_used' });
+  assert.deepEqual(free.state(), { left: 0, ended: 'free_used', answered: false });
   const kept = JSON.parse(storage.getItem(FREE_ANSWERS_KEY)!) as { until: number };
   assert.ok(Math.abs(kept.until - (Date.now() + 7_200_000)) < 5_000);
 
@@ -377,7 +377,7 @@ test('a question whose tools take three steps sends the step that writes its ans
     '/_plan/free/chat', '/_plan/free/chat', '/_plan/free/chat', '/_plan/free/chat']);
   assert.deepEqual(chatsOf(played).map((call) => call.headers.get('authorization')), Array(4).fill('Bearer tpf_1'));
   assert.deepEqual(chatsOf(played).map((call) => lastRoleOf(call.body)), ['user', 'tool', 'tool', 'tool']);
-  assert.deepEqual(free.state(), { left: 0, ended: 'free_used' });
+  assert.deepEqual(free.state(), { left: 0, ended: 'free_used', answered: true });
 
   await assert.rejects(session!.chat(question), { code: 'free_used' });
   assert.equal(played.calls.length, 6);
@@ -397,7 +397,7 @@ test('a gateway that refuses every call made with none left, as plan.tensorpass.
   assert.deepEqual(played.calls.map((call) => call.path), ['/_plan/free/challenge', '/_plan/free/pass',
     '/_plan/free/chat', '/_plan/free/chat', '/_plan/free/chat', '/_plan/free/chat']);
   assert.equal(chatsOf(played)[3].headers.get('authorization'), 'Bearer tpf_1');
-  assert.deepEqual(free.state(), { left: 0, ended: 'free_used' });
+  assert.deepEqual(free.state(), { left: 0, ended: 'free_used', answered: true });
   const kept = JSON.parse(storage.getItem(FREE_ANSWERS_KEY)!) as { until: number };
   assert.ok(Math.abs(kept.until - (Date.now() + 7_200_000)) < 5_000);
 });

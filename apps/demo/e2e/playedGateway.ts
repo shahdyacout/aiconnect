@@ -173,6 +173,8 @@ export async function signedIn(page: Page) {
 // `plan_free_used`. `busy` refuses every challenge for the day instead.
 export interface PlayedFree {
   left: number;
+  // Holds the challenge this many milliseconds before it answers, so a test can act while the ask is out.
+  delay?: number;
   answer?: string;
   // Answers each request in place of `answer`, as `PlayedPlan.script` does.
   script?: (request: PlayedRequest) => PlayedAnswer;
@@ -205,6 +207,9 @@ async function answerFree(route: Route, free: PlayedFree) {
   const { pathname } = new URL(route.request().url());
   free.calls?.push(pathname);
   if (pathname === '/_plan/free/challenge') {
+    if (free.delay) {
+      await new Promise((resolve) => setTimeout(resolve, free.delay));
+    }
     if (free.refused || free.busy || free.left <= 0) {
       return freeRefusal(route, free);
     }

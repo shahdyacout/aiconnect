@@ -246,6 +246,10 @@ svg.aic-web-mark {
    last answer, and the invitation to sign in once they ended. The invitation reads as the next turn of the
    conversation: the module's ground, its words at the start, TensorPass's sign in as the one filled button, and the
    visitor's own AI under a separator. It rises into place once, as the answer above it ends. */
+.aic-free-intro[data-room] {
+  visibility: hidden;
+}
+
 .aic-free-intro {
   max-width: 36ch;
   margin: 0 auto;

@@ -10,7 +10,8 @@ import { useAiConnect } from '../../AiConnectProvider.tsx';
 import { WebSignIns, WebSigningIn } from '../../WebAccountStep.tsx';
 import { ModuleLayer } from '../moduleLayer.ts';
 import { ConnectNote } from './ConnectNote.tsx';
-import { answersFree, freeConfirmed, freeEnded, FreeIntro, FreeInvitation } from './FreeAnswers.tsx';
+import { answersFree, freeAsking, freeConfirmed, freeEnded, FreeIntro, FreeIntroRoom, FreeInvitation }
+  from './FreeAnswers.tsx';
 
 // The controls of the step, which its two shapes name the same way: the sign in the card, and the same sign in under
 // the invitation's own accounts.
@@ -70,6 +71,11 @@ export function ConnectStep({ pending, compact = false }: { pending: boolean; co
   }
   if (answersFree(state) && freeConfirmed(state)) {
     return pending ? null : <FreeIntro />;
+  }
+  // The ask is out and unanswered: the line's room is kept, so the card never shows first and the suggested questions
+  // do not jump when the answer replaces it with the line, or with the invitation (#984).
+  if (freeAsking(state)) {
+    return pending ? null : <FreeIntroRoom />;
   }
   return (
     <div className="aic-connect-card" onFocusCapture={hold}>

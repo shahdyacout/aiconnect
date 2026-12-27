@@ -107,6 +107,55 @@ test.describe('a visitor signed in to nothing', () => {
 
 });
 
+test.describe('the gateway answering late', () => {
+  test.use({ userAgent: CHROME });
+
+  // The empty conversation promises nothing before the gateway confirmed the free answers, and it must not move when
+  // the answer lands, nor let a question go out before the line that names the training is on the screen (#984).
+  test('the line is on the screen before a question can go out, and the questions under it do not jump', async ({
+    page, context,
+  }) => {
+    await playFreeAnswers(context, { left: 3, delay: 2000 });
+    await asVisitorBrowser(page);
+    await page.goto(`/?module=inline&siteKey=${SITE_KEY}`);
+    const field = page.getByRole('textbox', { name: 'Ask a question' });
+    const send = page.getByRole('button', { name: 'Send' });
+    await field.fill('A calm book');
+    // The ask is out: no card, no promise, and Send is held, so the question cannot go out before the line does.
+    await expect(send).toBeDisabled();
+    await expect(page.locator('.aic-connect-card')).toHaveCount(0);
+    await expect(page.locator('.aic-answer')).toHaveCount(0);
+    const suggestions = page.locator('.aic-suggestions');
+    const before = await suggestions.evaluate((el) => Math.round(el.getBoundingClientRect().top));
+    await expect(page.locator('.aic-free-intro')).toBeVisible();
+    const after = await suggestions.evaluate((el) => Math.round(el.getBoundingClientRect().top));
+    expect(after).toBe(before);
+    await expect(send).toBeEnabled();
+    await send.click();
+    await expect(page.locator('.aic-answer')).toHaveText('Try Piranesi.');
+  });
+
+  // The title of the invitation names the visitor's first question only while they have not been answered on the page.
+  test('the invitation keeps the title of a visitor who was answered before the second question', async ({
+    page, context,
+  }) => {
+    const free = { left: 3 };
+    await playFreeAnswers(context, free);
+    await asVisitorBrowser(page);
+    await page.goto(`/?module=inline&siteKey=${SITE_KEY}`);
+    await expect(page.locator('.aic-free-intro')).toBeVisible();
+    await ask(page, 'A calm book');
+    await expect(page.locator('.aic-answer')).toHaveText('Try Piranesi.');
+    // The gateway refuses the second question, as it does when the answers are busy.
+    free.left = 0;
+    Object.assign(free, { busy: true });
+    await ask(page, 'Another one');
+    const invitation = page.locator('.aic-invite');
+    await expect(invitation).toBeVisible();
+    await expect(invitation.locator('.aic-invite-title')).toHaveText('Keep the conversation going');
+  });
+});
+
 test.describe('a visitor whose free answers end in the middle of an answer', () => {
   test.use({ userAgent: CHROME });
 

@@ -57,10 +57,12 @@ const ENDING = new Map<WalletFailureCode, { status: number; code: string }>([
 export type FreeAnswersState =
   // The page answers for free: `left` is the count the gateway sent last, null before its first answer, and
   // `confirmed` says whether this page's visit asked the gateway and heard it, which a count kept from an earlier
-  // visit does not: the chat promises the free answers on that answer alone (#984).
-  | { session: ProviderSession; left: number | null; confirmed: boolean; ended?: undefined }
-  // The free answers ended on this page, for the reason of `ended`.
-  | { session?: undefined; left: 0; ended: WalletFailureCode };
+  // visit does not: the chat promises the free answers on that answer alone (#984). `asking` says the ask is out and
+  // unanswered, which the empty conversation shows as the line's own room, so nothing promises and nothing jumps.
+  | { session: ProviderSession; left: number | null; confirmed: boolean; asking: boolean; ended?: undefined }
+  // The free answers ended on this page, for the reason of `ended`, with whether they answered anything on this page:
+  // a visitor whose first question was refused is invited to ask their first question, one who asked before is not.
+  | { session?: undefined; left: 0; ended: WalletFailureCode; answered: boolean };
 
 export interface FreeAnswersOptions {
   gateway: string;
@@ -144,6 +146,9 @@ export class FreeAnswers {
   private left: number | null = null;
   // Whether this visit asked the gateway and heard its answer, which a count kept from an earlier visit is not.
   private confirmed = false;
+  // Whether the free answers answered a question on this page, which tells the visitor who asked before from the one
+  // whose first question was refused.
+  private answered = false;
   private ended: WalletFailureCode | null = null;
   private chatSession: ProviderSession | null = null;
   // The challenge the connection step asked for, kept for the first question's pass, with the moment its salt stops
@@ -173,9 +178,9 @@ export class FreeAnswers {
     }
     this.readKept();
     if (this.ended) {
-      return { left: 0, ended: this.ended };
+      return { left: 0, ended: this.ended, answered: this.answered };
     }
-    return { session: this.session(), left: this.left, confirmed: this.confirmed };
+    return { session: this.session(), left: this.left, confirmed: this.confirmed, asking: this.asking !== null };
   }
 
   // Asks the gateway whether this site gives free answers, once, when the connection step shows: the chat says the
@@ -187,7 +192,11 @@ export class FreeAnswers {
     }
     this.asking = this.ask().catch(() => undefined).finally(() => {
       this.asking = null;
+      this.onChange();
     });
+    // The chat hears of the ask at once: the empty conversation keeps the line's room while it is out, so the card
+    // never shows first and the suggested questions do not jump when the answer lands.
+    this.onChange();
   }
 
   private async ask(): Promise<void> {
@@ -333,6 +342,7 @@ export class FreeAnswers {
   // Follows the count after an answer, and the refusal that ends the free answers.
   private async follow(response: Response): Promise<void> {
     if (response.ok) {
+      this.answered = true;
       const left = Number(response.headers.get(FREE_LEFT_HEADER));
       if (response.headers.has(FREE_LEFT_HEADER) && Number.isInteger(left)) {
         this.count(left);

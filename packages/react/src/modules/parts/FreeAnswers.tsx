@@ -34,12 +34,27 @@ export const freeConfirmed = (state: ConnectionState): boolean => {
 /** Whether the free answers ended on this page, after which the chat invites the visitor to sign in. */
 export const freeEnded = (state: ConnectionState): boolean => Boolean(freeOf(state)?.ended);
 
+/** Whether this page asked the gateway whether the site gives free answers and has not heard it yet, which the empty
+// conversation keeps the line's room for, and which holds a free question until the line can say its words (#984). */
+export const freeAsking = (state: ConnectionState): boolean => {
+  const free = freeOf(state);
+  return free !== null && free.ended === undefined && free.asking;
+};
+
 // The line of the empty conversation, shown once the gateway confirmed that this site gives free answers, so the chat
 // never promises what the first question then refuses (#984). The connection step asks (ConnectStep.tsx), and it
 // gives the line the focus when the answer takes away the control the visitor was on, so that the focus is not lost.
 export function FreeIntro() {
   const { webMessages } = useAiConnect();
   return <p className="aic-free-intro" tabIndex={-1}>{webMessages.free.intro}</p>;
+}
+
+// The room the line takes while the ask is out: it holds the line's own words, hidden, so the suggested questions
+// under it stay exactly where the line puts them when the answer arrives, and nothing is promised before it does
+// (#984). Hidden from a reader too, since the line says it once the gateway answered.
+export function FreeIntroRoom() {
+  const { webMessages } = useAiConnect();
+  return <p className="aic-free-intro" aria-hidden="true" data-room>{webMessages.free.intro}</p>;
 }
 
 // The count left under the last answer, once the gateway sent it.
@@ -102,7 +117,7 @@ export function FreeInvitation({ first = false }: { first?: boolean }) {
     <section className="aic-invite" aria-labelledby={titleId}>
       <div className="aic-invite-copy">
         <p className="aic-invite-title" id={titleId}>
-          {first && free.ended !== 'free_used' ? copy.firstTitle : copy.title}
+          {first && free.ended !== 'free_used' && !free.answered ? copy.firstTitle : copy.title}
         </p>
         <p className="aic-invite-text">{reason}</p>
       </div>
