@@ -15,7 +15,7 @@ import type { PreparedAttachment } from '@tensorpass/aiconnect/attachments';
 import type { ChatTurn } from '../../useAiChat.ts';
 import { QuestionAttachments } from './attachments/AttachmentRows.tsx';
 import { ConnectStep } from './ConnectStep.tsx';
-import { freeEnded, FreeInvitation, FreeLeft } from './FreeAnswers.tsx';
+import { freeEnded, freeHeld, FreeInvitation, FreeLeft } from './FreeAnswers.tsx';
 import { offersPlan, PlanOffer } from './PlanOffer.tsx';
 import { useActionAttribute } from './moduleAnalytics.ts';
 import { ArrowIcon } from './icons.tsx';
@@ -87,7 +87,17 @@ export function Suggestions({ items, onPick }: { items?: string[]; onPick: (ques
 // wallet check ends, and the questions with it, so they never move down when the step arrives; until then the
 // heading shows alone, as it does in a page rendered on the server.
 function EmptyConversation({ intro, suggestions, onPick }: EmptyConversationProps) {
-  const { state } = useAiConnect();
+  const { client, state } = useAiConnect();
+  // A suggested question is a free question like one typed in the box, so it waits for the same line: picked while the
+  // gateway has not answered, it asks again instead of going out, and the visitor picks it once the line is there.
+  const held = freeHeld(state);
+  const pick = (question: string) => {
+    if (held) {
+      client.confirmFreeAnswers();
+      return;
+    }
+    onPick(question);
+  };
   return (
     <div className="aic-empty">
       <div className="aic-empty-ring"><ConnectRing live={false} /></div>
@@ -95,7 +105,7 @@ function EmptyConversation({ intro, suggestions, onPick }: EmptyConversationProp
       {state.status === 'checking' ? null : (
         <>
           <ConnectStep pending={false} compact />
-          <Suggestions items={suggestions} onPick={onPick} />
+          <Suggestions items={suggestions} onPick={pick} />
         </>
       )}
     </div>

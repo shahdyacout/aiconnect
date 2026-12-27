@@ -9,7 +9,7 @@ import { useCallback, useState } from 'react';
 import type { ReactNode, RefObject } from 'react';
 import { attachmentsOn } from '@tensorpass/aiconnect/attachments';
 import { useAiConnect } from '../../AiConnectProvider.tsx';
-import { freeAsking } from './FreeAnswers.tsx';
+import { freeHeld } from './FreeAnswers.tsx';
 import { useSignInEnd } from '../../useAiChat.ts';
 import { pointsByTouch } from '../mediaQuery.ts';
 import { ALWAYS_SHOWN, ModuleLayer } from '../moduleLayer.ts';
@@ -93,7 +93,7 @@ export function ChatFrame({ module, chat, fieldRef, layer = ALWAYS_SHOWN, ...hea
               toolLabels={module.toolLabels} renderToolResults={module.renderToolResults}
               approvalDetails={module.approvalDetails} />
             {module.approval ? <ApprovalAlert chat={chat} labels={module.toolLabels} /> : null}
-            <Composer key={box} busy={chat.busy} held={Boolean(chat.pendingQuestion) || freeAsking(state)}
+            <Composer key={box} busy={chat.busy} held={Boolean(chat.pendingQuestion) || freeHeld(state)}
               placeholder={module.placeholder ?? moduleMessages.placeholder} onSend={chat.ask}
               onStop={chat.stop} fieldRef={fieldRef} attachments={attachments.policy ? attachments : undefined}
               reads={chat.reads} account={account} dictation={chat.dictation}

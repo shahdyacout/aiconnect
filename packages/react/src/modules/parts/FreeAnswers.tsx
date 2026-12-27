@@ -35,10 +35,18 @@ export const freeConfirmed = (state: ConnectionState): boolean => {
 export const freeEnded = (state: ConnectionState): boolean => Boolean(freeOf(state)?.ended);
 
 /** Whether this page asked the gateway whether the site gives free answers and has not heard it yet, which the empty
-// conversation keeps the line's room for, and which holds a free question until the line can say its words (#984). */
+// conversation keeps the line's room for. */
 export const freeAsking = (state: ConnectionState): boolean => {
   const free = freeOf(state);
   return free !== null && free.ended === undefined && free.asking;
+};
+
+/** Whether a free question waits: the site gives free answers, and this page has not heard that it does, so the line
+// that says what they are, and that the visitor's question may train a model, is not on the screen (#984). It covers
+// every way a question goes out, the box and the suggested questions, and an ask the gateway did not answer. */
+export const freeHeld = (state: ConnectionState): boolean => {
+  const free = freeOf(state);
+  return free !== null && free.ended === undefined && !free.confirmed;
 };
 
 // The line of the empty conversation, shown once the gateway confirmed that this site gives free answers, so the chat

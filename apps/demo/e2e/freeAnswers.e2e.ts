@@ -156,6 +156,69 @@ test.describe('the gateway answering late', () => {
   });
 });
 
+test.describe('a free question before the gateway answered', () => {
+  test.use({ userAgent: CHROME });
+
+  // Every way a free question goes out waits for the line that says what the free answers are, and that the visitor's
+  // question may train a model (#984): the box, the suggested questions, and a gateway whose ask failed.
+  test('a suggested question picked before the line waits for it, then asks', async ({
+    page, context,
+  }) => {
+    await playFreeAnswers(context, { left: 3, delay: 2000 });
+    await asVisitorBrowser(page);
+    await page.goto(`/?module=inline&siteKey=${SITE_KEY}`);
+    const suggestion = page.locator('.aic-suggestion').first();
+    await suggestion.click();
+    await expect(page.locator('.aic-question')).toHaveCount(0);
+    await expect(page.locator('.aic-free-intro')).toBeVisible();
+    await page.locator('.aic-suggestion').first().click();
+    await expect(page.locator('.aic-question')).toHaveText([/A calm book for tonight$/]);
+    await expect(page.locator('.aic-answer')).toHaveText('Try Piranesi.');
+  });
+
+  test('a gateway that answers the ask with a 503 keeps the question held until it answers', async ({
+    page, context,
+  }) => {
+    const free = { left: 3, challengeFails: true };
+    await playFreeAnswers(context, free);
+    await asVisitorBrowser(page);
+    await page.goto(`/?module=inline&siteKey=${SITE_KEY}`);
+    const send = page.getByRole('button', { name: 'Send' });
+    await page.getByRole('textbox', { name: 'Ask a question' }).fill('A calm book');
+    // The ask failed: the connection step shows, and the question is still held, so nothing goes out unannounced.
+    await expect(page.locator('.aic-connect-card')).toBeVisible();
+    await expect(send).toBeDisabled();
+    await expect(page.locator('.aic-answer')).toHaveCount(0);
+    // The gateway answers the next ask, which a pick makes: the line shows, and the question goes out after it.
+    free.challengeFails = false;
+    await page.locator('.aic-suggestion').first().click();
+    await expect(page.locator('.aic-free-intro')).toBeVisible();
+    await expect(send).toBeEnabled();
+    await send.click();
+    await expect(page.locator('.aic-answer')).toHaveText('Try Piranesi.');
+  });
+
+  test('the title a reloaded page shows under a refused second question is the visitor who asked before', async ({
+    page, context,
+  }) => {
+    const free = { left: 3 };
+    await playFreeAnswers(context, free);
+    await asVisitorBrowser(page);
+    await page.goto(`/?module=inline&siteKey=${SITE_KEY}`);
+    await expect(page.locator('.aic-free-intro')).toBeVisible();
+    await ask(page, 'A calm book');
+    await expect(page.locator('.aic-answer')).toHaveText('Try Piranesi.');
+    // The next page of the site keeps the conversation, and the gateway refuses the second question there.
+    free.left = 0;
+    Object.assign(free, { busy: true });
+    await page.reload();
+    await ask(page, 'Another one');
+    const invitation = page.locator('.aic-invite');
+    await expect(invitation).toBeVisible();
+    await expect(invitation.locator('.aic-invite-title')).toHaveText('Keep the conversation going');
+  });
+});
+
 test.describe('a visitor whose free answers end in the middle of an answer', () => {
   test.use({ userAgent: CHROME });
 

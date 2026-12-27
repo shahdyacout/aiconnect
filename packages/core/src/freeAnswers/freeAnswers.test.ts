@@ -87,6 +87,25 @@ function freeAnswers(played: Played, storage = mapStorage()) {
 
 const question = { messages: [{ role: 'user' as const, content: 'A calm book' }] };
 
+test('a page that reloads knows the free answers answered a question there, so the invitation keeps its title',
+  async () => {
+    const played: Played = { left: 3, calls: [] };
+    const first = freeAnswers(played);
+    await first.free.confirm();
+    await tick();
+    assert.equal(first.free.state()?.answered, undefined);
+    const answered = await first.free.session().chat(question);
+    assert.equal(answered.finishReason, 'stop');
+    assert.equal((first.free.state() as { answered?: boolean }).answered, undefined);
+    // The next page of the site keeps the count and the fact that a question was answered here.
+    const later = freeAnswers(played, first.storage);
+    later.free.confirm();
+    await tick();
+    played.left = 0;
+    await assert.rejects(later.free.session().chat(question), /used/);
+    assert.deepEqual(later.free.state(), { left: 0, ended: 'free_used', answered: true });
+  });
+
 test('the proof of work finds the number, and finds none past maxNumber', async () => {
   const found = await solveProof(challengeOf(777));
   assert.equal(found?.number, 777);
@@ -230,7 +249,7 @@ test('the last answer ends the free answers, and a page opened later knows it wi
   assert.equal(answeringState({ status: 'noWallet', free: free.state() }), null);
 
   const later = freeAnswers({ left: 3, calls: [] }, storage);
-  assert.deepEqual(later.free.state(), { left: 0, ended: 'free_used', answered: false });
+  assert.deepEqual(later.free.state(), { left: 0, ended: 'free_used', answered: true });
 });
 
 test('a refusal of the gateway ends the free answers with its code until its retry-after', async () => {

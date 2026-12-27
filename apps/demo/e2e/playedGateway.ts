@@ -175,6 +175,8 @@ export interface PlayedFree {
   left: number;
   // Holds the challenge this many milliseconds before it answers, so a test can act while the ask is out.
   delay?: number;
+  // Answers the challenge with a 503 while it is set, as a gateway that cannot answer does.
+  challengeFails?: boolean;
   answer?: string;
   // Answers each request in place of `answer`, as `PlayedPlan.script` does.
   script?: (request: PlayedRequest) => PlayedAnswer;
@@ -209,6 +211,9 @@ async function answerFree(route: Route, free: PlayedFree) {
   if (pathname === '/_plan/free/challenge') {
     if (free.delay) {
       await new Promise((resolve) => setTimeout(resolve, free.delay));
+    }
+    if (free.challengeFails) {
+      return route.fulfill({ status: 503, headers: FREE_CORS, json: { error: { code: 'plan_unavailable' } } });
     }
     if (free.refused || free.busy || free.left <= 0) {
       return freeRefusal(route, free);

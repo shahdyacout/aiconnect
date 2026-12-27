@@ -84,6 +84,9 @@ interface Kept {
   left: number;
   ended?: WalletFailureCode;
   until?: number;
+  // Whether the free answers answered a question on the page that kept this, which the invitation of a later page
+  // reads: a visitor who asked before is not invited to ask their first question (#984).
+  answered?: boolean;
 }
 
 const refusalBody = (code: string, message: string) => JSON.stringify({ error: { code, message } });
@@ -413,6 +416,7 @@ export class FreeAnswers {
     } else if (!this.ended) {
       this.left = kept.left;
     }
+    this.answered ||= kept.answered === true;
   }
 
   private readStorage(): Kept | null {
@@ -426,7 +430,7 @@ export class FreeAnswers {
 
   private keep(kept: Kept): void {
     try {
-      this.storage?.setItem(FREE_ANSWERS_KEY, JSON.stringify(kept));
+      this.storage?.setItem(FREE_ANSWERS_KEY, JSON.stringify({ ...kept, ...(this.answered && { answered: true }) }));
     } catch {
       // A browser that refuses storage keeps the count for the page's life only.
     }
