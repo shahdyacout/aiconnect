@@ -161,7 +161,8 @@ test.describe('a free question before the gateway answered', () => {
   test.use({ userAgent: CHROME });
 
   // Every way a free question goes out waits for the line that says what the free answers are, and that the visitor's
-  // question may train a model (#984): the box, the suggested questions, and a gateway whose ask failed.
+  // question may train a model (#984): the box and the suggested questions. A gateway whose ask failed holds nothing,
+  // so the question goes out as it does without the ask, and the gateway's own answer to it decides.
   test('a suggested question picked before the line waits for it, then asks', async ({
     page, context,
   }) => {
@@ -177,27 +178,28 @@ test.describe('a free question before the gateway answered', () => {
     await expect(page.locator('.aic-answer')).toHaveText('Try Piranesi.');
   });
 
-  test('a gateway that answers the ask with a 503 keeps the question held until it answers', async ({
-    page, context,
-  }) => {
-    const free = { left: 3, challengeFails: true };
-    await playFreeAnswers(context, free);
-    await asVisitorBrowser(page);
-    await page.goto(`/?module=inline&siteKey=${SITE_KEY}`);
-    const send = page.getByRole('button', { name: 'Send' });
-    await page.getByRole('textbox', { name: 'Ask a question' }).fill('A calm book');
-    // The ask failed: the connection step shows, and the question is still held, so nothing goes out unannounced.
-    await expect(page.locator('.aic-connect-card')).toBeVisible();
-    await expect(send).toBeDisabled();
-    await expect(page.locator('.aic-answer')).toHaveCount(0);
-    // The gateway answers the next ask, which a pick makes: the line shows, and the question goes out after it.
-    free.challengeFails = false;
-    await page.locator('.aic-suggestion').first().click();
-    await expect(page.locator('.aic-free-intro')).toBeVisible();
-    await expect(send).toBeEnabled();
-    await send.click();
-    await expect(page.locator('.aic-answer')).toHaveText('Try Piranesi.');
-  });
+  test('a gateway that cannot answer the ask lets the question go, and its own refusal is what the visitor reads',
+    async ({ page, context }) => {
+      const free = { left: 3, challengeFails: true };
+      await playFreeAnswers(context, free);
+      await asVisitorBrowser(page);
+      await page.goto(`/?module=inline&siteKey=${SITE_KEY}`);
+      // The ask failed: the connection step shows, and it holds nothing, so the question the visitor typed goes out.
+      await expect(page.locator('.aic-connect-card')).toBeVisible();
+      const send = page.getByRole('button', { name: 'Send' });
+      await expect(send).toBeEnabled();
+      await page.getByRole('textbox', { name: 'Ask a question' }).fill('A calm book');
+      await send.click();
+      // The gateway's own answer to the question is what the visitor reads, as it is on a page without the ask.
+      await expect(page.locator('.aic-question')).toHaveText([/A calm book$/]);
+      await expect(page.locator('.aic-error')).toContainText('TensorPass is not answering right now.');
+      await expect(page.locator('.aic-error').getByRole('button')).toHaveText(['Try again']);
+      // The gateway answers again, and the next question is answered.
+      free.challengeFails = false;
+      await page.getByRole('textbox', { name: 'Ask a question' }).fill('Another one');
+      await send.click();
+      await expect(page.locator('.aic-answer')).toHaveText('Try Piranesi.');
+    });
 
   test('the title a reloaded page shows under a refused second question is the visitor who asked before', async ({
     page, context,
