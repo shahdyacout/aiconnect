@@ -44,10 +44,11 @@ export const freeAsking = (state: ConnectionState): boolean => {
 /** Whether a free question waits: the site gives free answers, this page has not heard that it does, so the line that
 // says what they are, and that the visitor's question may train a model, is not on the screen, and the free answers
 // have answered nothing here, which is the line having been shown and a question having gone out (#984). It covers
-// every way a question goes out, the box and the suggested questions, and an ask the gateway did not answer. */
+// every way a question goes out, the box and the suggested questions, and an ask that failed lets the question go,
+// so a visitor is never left with a Send that cannot send. */
 export const freeHeld = (state: ConnectionState): boolean => {
   const free = freeOf(state);
-  return free !== null && free.ended === undefined && !free.confirmed && !free.answered;
+  return free !== null && free.ended === undefined && !free.confirmed && !free.failed && !free.answered;
 };
 
 // The line of the empty conversation, shown once the gateway confirmed that this site gives free answers, so the chat
