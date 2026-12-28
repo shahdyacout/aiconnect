@@ -59,8 +59,10 @@ export type FreeAnswersState =
   // `confirmed` says whether this page's visit asked the gateway and heard it, which a count kept from an earlier
   // visit does not: the chat promises the free answers on that answer alone (#984). `asking` says the ask is out and
   // unanswered, which the empty conversation shows as the line's own room, so nothing promises and nothing jumps.
-  | { session: ProviderSession; left: number | null; confirmed: boolean; asking: boolean; answered: boolean;
-    ended?: undefined }
+  // `failed` says the ask did not answer, so the chat stops holding the visitor's question: the line is not coming,
+  // and the gateway's own answer to the question decides what the visitor reads.
+  | { session: ProviderSession; left: number | null; confirmed: boolean; asking: boolean; failed: boolean;
+    answered: boolean; ended?: undefined }
   // The free answers ended on this page, for the reason of `ended`, with whether they answered anything on this page:
   // a visitor whose first question was refused is invited to ask their first question, one who asked before is not.
   | { session?: undefined; left: 0; ended: WalletFailureCode; answered: boolean };
@@ -150,6 +152,8 @@ export class FreeAnswers {
   private left: number | null = null;
   // Whether this visit asked the gateway and heard its answer, which a count kept from an earlier visit is not.
   private confirmed = false;
+  // Whether the ask failed without ending the free answers, as a gateway that cannot answer or a page offline does.
+  private failed = false;
   // Whether the free answers answered a question on this page, which tells the visitor who asked before from the one
   // whose first question was refused.
   private answered = false;
@@ -185,7 +189,7 @@ export class FreeAnswers {
       return { left: 0, ended: this.ended, answered: this.answered };
     }
     return { session: this.session(), left: this.left, confirmed: this.confirmed, asking: this.asking !== null,
-      answered: this.answered };
+      failed: this.failed, answered: this.answered };
   }
 
   // Asks the gateway whether this site gives free answers, once, when the connection step shows: the chat says the
@@ -195,7 +199,13 @@ export class FreeAnswers {
     if (!this.offered || this.ended || this.confirmed || this.asking) {
       return;
     }
-    this.asking = this.ask().catch(() => undefined).finally(() => {
+    // A new ask holds again, so the visitor's question waits for the line while the gateway answers.
+    this.failed = false;
+    this.asking = this.ask().catch(() => {
+      // An ask that never answered, as an offline page's: nothing says the site gives free answers, so the chat lets
+      // the question go rather than holding it for a line that is not coming (#984).
+      this.failed = this.ended === null;
+    }).finally(() => {
       this.asking = null;
       this.onChange();
     });
@@ -209,6 +219,10 @@ export class FreeAnswers {
     const asked = await this.post('/_plan/free/challenge', { siteKey: this.siteKey, fp });
     if (!asked.ok) {
       await this.refuse(asked);
+      // A refusal that does not end the free answers says nothing about whether the site gives them, so the chat
+      // stops holding the question: it goes out as it does without the ask, and the gateway's answer decides (#984).
+      this.failed = this.ended === null;
+      this.onChange();
       return;
     }
     const challenge = await asked.json() as ProofChallenge & { left?: number };

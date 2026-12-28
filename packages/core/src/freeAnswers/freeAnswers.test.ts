@@ -190,12 +190,51 @@ test('an ask the gateway does not answer keeps the connection step, and a questi
     await tick();
     assert.equal(free.state()?.left, null);
     assert.equal(free.state()?.ended, undefined);
+    // Nothing says the site gives free answers, and the ask failed, so the chat holds no question for a line that is
+    // not coming: the question goes out as it does without the ask (#984).
+    assert.equal(free.state()?.confirmed, false);
+    assert.equal(free.state()?.failed, true);
 
     offline = false;
     const answer = await free.state()!.session!.chat(question);
     assert.equal(answer.message.content, 'Try Piranesi.');
     assert.deepEqual(played.calls.map((call) => call.path),
       ['/_plan/free/challenge', '/_plan/free/pass', '/_plan/free/chat']);
+  });
+
+test('a gateway that cannot answer the ask lets the question go, and its own refusal of it is what the visitor gets',
+  async () => {
+    const played: Played = { left: 3, calls: [] };
+    const answering = gateway(played);
+    let down = true;
+    const asked = { challenges: 0 };
+    const free = new FreeAnswers({ gateway: GATEWAY, siteKey: SITE_KEY, onChange: () => {}, storage: mapStorage(),
+      fetch: (input, init) => {
+        if (down && new URL(input).pathname === '/_plan/free/challenge') {
+          asked.challenges += 1;
+          return Promise.resolve(json(503, { error: { code: 'plan_unavailable', message: 'down' } }));
+        }
+        return answering(input, init);
+      } });
+    free.confirm();
+    await tick();
+    // A 503 is not a refusal that ends the free answers, so nothing says whether the site gives them, and the chat
+    // holds no question for a line that is not coming.
+    assert.equal(free.state()?.confirmed, false);
+    assert.equal(free.state()?.failed, true);
+    assert.equal(free.state()?.left, null);
+    assert.equal(free.state()?.ended, undefined);
+
+    // The question goes out as it does without the ask, and the gateway's own answer to it decides.
+    await assert.rejects(free.state()!.session!.chat(question), { code: 'provider_down' });
+    // The question asked the gateway itself rather than reading the failed ask's answer.
+    assert.equal(asked.challenges, 2);
+
+    // A gateway that answers again answers the next question.
+    down = false;
+    const answer = await free.state()!.session!.chat(question);
+    assert.equal(answer.message.content, 'Try Piranesi.');
+    assert.equal(free.state()?.left, 2);
   });
 
 test('a browser a program drives asks the gateway nothing', async () => {
