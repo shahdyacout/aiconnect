@@ -8,7 +8,11 @@
 // approval card in place of its line (ApprovalCard.tsx), whatever `visibleTools` says. A call the visitor approved says
 // so on its line, and says in its place that its outcome is unknown once its result can no longer come, so the visitor
 // checks before asking for the same action again.
+// Once the answer ended, two calls or more that went through without an approval fold into one line that opens their
+// list, so the answer stands right under the question. A call that failed, that the visitor approved or whose outcome
+// is unknown keeps its own line.
 
+import type { ReactNode } from 'react';
 import { isToolError } from '@tensorpass/aiconnect';
 import type { ToolActivity as Activity } from '../../useAiChat.ts';
 import { INTERRUPTED_RESULT } from '../../interruptedCalls.ts';
@@ -16,7 +20,7 @@ import { useModuleCopy } from '../../ModuleCopyContext.ts';
 import type { ModuleMessages } from '../../moduleMessages.ts';
 import { ApprovalCard } from './ApprovalCard.tsx';
 import type { ApprovalDetails } from './ApprovalCard.tsx';
-import { CheckIcon } from './icons.tsx';
+import { CheckIcon, DownIcon } from './icons.tsx';
 
 type ToolStatus = 'running' | 'stopped' | 'done' | 'failed';
 
@@ -46,28 +50,53 @@ function argumentSummary(args: Record<string, unknown>): string {
 
 const STATUS_WORD = { running: 'toolRunning', stopped: 'toolStopped', done: 'toolDone' } as const;
 
+// Each part but the last ends with a <br> that draws nothing, so a screen reader does not join the parts into one word.
+// A space between them would not reach it, since the row is a flex box. The keys have React draw a part anew once its
+// words change: beside the <br> it could not change them on a page the browser translated.
 function ToolRow({ activity, label, live }: { activity: Activity; label?: string; live: boolean }) {
   const { moduleMessages } = useModuleCopy();
   const status = statusOf(activity, live);
   const summary = argumentSummary(activity.call.arguments);
   const approved = activity.approval?.status === 'approved';
   const unknown = approved && status === 'stopped';
+  const approvedWord = unknown ? moduleMessages.toolStopped : moduleMessages.approvalApproved;
   return (
     <li className="aic-tool" data-status={status}>
       <span className="aic-tool-light" aria-hidden="true">{status === 'done' ? <CheckIcon /> : null}</span>
-      {label ? <span className="aic-tool-label">{label}</span> : (
-        <code className="aic-tool-name">{activity.call.name}</code>
+      {label ? <span key={`label ${label}`} className="aic-tool-label">{label}<br /></span> : (
+        <code key={`name ${activity.call.name}`} className="aic-tool-name">{activity.call.name}<br /></code>
       )}
-      {summary ? <span className="aic-tool-args">{summary}</span> : null}
+      {summary ? <span key={`args ${summary}`} className="aic-tool-args">{summary}<br /></span> : null}
       {approved ? (
-        <span className="aic-tool-approved">
-          {unknown ? moduleMessages.toolStopped : moduleMessages.approvalApproved}
+        <span key={`approved ${approvedWord}`} className="aic-tool-approved">
+          {approvedWord}
+          {unknown ? null : <br />}
         </span>
       ) : null}
       {status === 'failed' ? <span className="aic-tool-failed">{moduleMessages.toolFailed}</span> : null}
       {status === 'failed' || unknown ? null : (
         <span className="aic-visually-hidden">{moduleMessages[STATUS_WORD[status]]}</span>
       )}
+    </li>
+  );
+}
+
+// Whether the call went through with nothing left for the visitor to know at a glance: no failure, no approval and no
+// unknown outcome.
+const foldable = (activity: Activity): boolean => !activity.approval && statusOf(activity, false) === 'done';
+
+function FoldedCalls({ count, children }: { count: number; children: ReactNode }) {
+  const { moduleMessages } = useModuleCopy();
+  return (
+    <li className="aic-tool-fold">
+      <details>
+        <summary className="aic-tool" data-status="done">
+          <span className="aic-tool-light" aria-hidden="true"><CheckIcon /></span>
+          <span className="aic-tool-label">{moduleMessages.toolsDone.replace('{count}', String(count))}</span>
+          <DownIcon />
+        </summary>
+        <ul className="aic-tools">{children}</ul>
+      </details>
     </li>
   );
 }
@@ -108,15 +137,19 @@ export function ToolActivityList({ tools, labels, live = true, approvalDetails }
   if (shown.length === 0) {
     return null;
   }
+  const folded = live ? [] : shown.filter(foldable);
+  const folds = folded.length > 1;
+  const row = (activity: Activity, index: number) => (showsCard(activity) ? (
+    <ApprovalItem key={`${index}:${activity.call.id}`} activity={activity} labels={labels} live={live}
+      approvalDetails={approvalDetails} />
+  ) : (
+    <ToolRow key={`${index}:${activity.call.id}`} activity={activity} label={labels?.[activity.call.name]}
+      live={live} />
+  ));
   return (
     <ul className="aic-tools" tabIndex={-1}>
-      {shown.map((activity, index) => (showsCard(activity) ? (
-        <ApprovalItem key={`${index}:${activity.call.id}`} activity={activity} labels={labels} live={live}
-          approvalDetails={approvalDetails} />
-      ) : (
-        <ToolRow key={`${index}:${activity.call.id}`} activity={activity} label={labels?.[activity.call.name]}
-          live={live} />
-      )))}
+      {folds ? <FoldedCalls count={folded.length}>{folded.map(row)}</FoldedCalls> : null}
+      {(folds ? shown.filter((activity) => !foldable(activity)) : shown).map(row)}
     </ul>
   );
 }

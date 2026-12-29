@@ -5,6 +5,7 @@ import {
 } from './messages.ts';
 import { builtInApprovalMessages } from './approvalMessages.ts';
 import { builtInWebMessages } from './webAccountMessages.ts';
+import { builtInConnectMessages } from './connect/connectMessages.ts';
 
 test('in Safari the install step tells a visitor who added the wallet how to allow it on every website', () => {
   for (const messages of Object.values(builtInMessages)) {
@@ -25,6 +26,21 @@ test('the waiting step says that the answer appears on this page', () => {
   assert.ok(builtInMessages.zh.waitingText.includes('答案'));
 });
 
+test('the waiting step tells a visitor whose wallet holds no AI account to add one, then to approve this site', () => {
+  const steps = {
+    en: ['Add an AI account', 'approve this site'],
+    fr: ['un compte d\'IA', 'approuvez ce site'],
+    he: ['חשבון בינה מלאכותית', 'אשרו את האתר הזה'],
+    ar: ['حساب ذكاء اصطناعي', 'وافق على هذا الموقع'],
+    zh: ['AI 账户', '批准这个网站'],
+  };
+  for (const [locale, [account, approval]] of Object.entries(steps)) {
+    const { waitingText } = builtInMessages[locale as keyof typeof steps];
+    const [added, approved] = [waitingText.indexOf(account), waitingText.indexOf(approval)];
+    assert.ok(added > 0 && approved > added, waitingText);
+  }
+});
+
 test('a browser that runs the wallet everywhere once it is added shows no such line', () => {
   for (const browser of ['chrome', 'edge', 'brave', 'opera', 'firefox', 'other'] as const) {
     assert.equal(alreadyAddedLine(builtInMessages.en, browser), undefined, browser);
@@ -37,6 +53,15 @@ test('the Arabic line after a dictation says the words are being written, not co
   assert.ok(copyCode.includes('نسخ') && codeCopied.includes('نسخ'));
   assert.equal(transcribing, 'جارٍ كتابة كلامك');
   assert.ok(!transcribing.includes('نسخ'), transcribing);
+});
+
+// 'الأداة' is a tool, a word the connect window never uses for the extension. The line after installing it says
+// 'الإضافة', the extension, the word of its tag `byExtension`, and names no product, as the other languages do.
+test('the Arabic line after installing the extension calls it the extension', () => {
+  const line = builtInConnectMessages.ar.afterInstall;
+  assert.ok(line.includes('الإضافة'), line);
+  assert.ok(!line.includes('الأداة'), line);
+  assert.ok(!line.includes('AI Wallet'), line);
 });
 
 test('the install step names the visitor\'s browser, or says their browser for one the wallet does not name', () => {
