@@ -198,8 +198,7 @@ function useRunContext(options: UseAiChatOptions, chat: ChatState, left: RefObje
       failures: { client, messages: failureMessages }, ...(conversation && { conversationId: conversation }) };
   }, [client, tools, guards, foreignAddresses, toolImages, approval, moduleMessages, failureMessages, left, keep,
     conversationId, transcriptRef, latestTurnsRef, turnStartsRef, restartsRef, runningRef, cancelledFailureRef,
-    activeGuardRef,
-    approvalMemoryRef, setGuard, setTurns, setFailure, setBusy]);
+    activeGuardRef, approvalMemoryRef, setGuard, setTurns, setFailure, setBusy]);
 }
 
 // The runs a chat starts on the connection of that moment, unless the chat left the page: a question, and the last

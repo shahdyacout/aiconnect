@@ -141,6 +141,25 @@ test('an answer a web account cancelled as the page went is kept, with the code 
     [{ question: QUESTION, stopped: true }]);
 });
 
+test('an interrupted answer is kept as stopped when the page goes, however long after the failure', async (t) => {
+  const tab = openTab(t);
+  connect(interruptedSession());
+  const chat = useRenderedChat({ system: BOOKS });
+  await settle();
+  await chat.send(QUESTION);
+  // The visitor reads the failure and stays five seconds with no new question, while the page renders again: the rule
+  // keys on the failure's code, so the `pagehide` that follows keeps the question as stopped all the same.
+  t.mock.timers.enable({ apis: ['Date'] });
+  t.mock.timers.tick(5_000);
+  useRenderedChat({ system: BOOKS });
+  const failed = useRenderedChat({ system: BOOKS });
+  assert.equal(failed.refusal, 'answer_interrupted');
+  tab.pagehide();
+  const kept: { turns: ChatTurn[] } = JSON.parse(tab.stored.get(SHOP) ?? '{"turns":[]}');
+  assert.deepEqual(kept.turns.map(({ question, stopped }) => ({ question, stopped })),
+    [{ question: QUESTION, stopped: true }]);
+});
+
 test('a failure no page leaving explains stays a failure, and its turn is not kept', async (t) => {
   const tab = openTab(t);
   connect(providerDownSession());
