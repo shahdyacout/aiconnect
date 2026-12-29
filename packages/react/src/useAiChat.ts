@@ -36,7 +36,7 @@ import { useAiConnect } from './AiConnectProvider.tsx';
 import type { ToolApproval } from './chatApproval.ts';
 import { allowCall, continueTurn, PAGE_LEFT, resumeWaitingCalls, sendQuestion } from './chatRun.ts';
 import { useCosignWatch } from './cosignWatch.ts';
-import { waitingCalls } from './interruptedCalls.ts';
+import { waitingCalls, withInterruptedResults } from './interruptedCalls.ts';
 import { signInEnded } from './savedConversation.ts';
 import type { AnswerFailure, ChatApproval, RunningAnswer, SendContext } from './chatRun.ts';
 import { visitorLeft } from './siteVisitor.ts';
@@ -225,10 +225,17 @@ function useRuns(contextOf: (connection: SendContext['connection']) => SendConte
   return { send, continueLast };
 }
 
+// Says whether the tool source holds a task for `call` of the conversation `conversationId`, read before any client
+// loads (useModuleChat.ts).
+export type HeldCheck = (call: ToolCall, conversationId: string | undefined) => boolean;
+
 // Once the page took back a conversation whose last answer's calls wait for their result, continues that turn once
-// (chatRun.ts): the run it starts asks the tool source for each result.
+// (chatRun.ts): the run it starts asks the tool source for each result. When `holds` finds no task for any of them,
+// they get the interrupted result and the page asks nothing: the run would ask the model about calls whose outcome
+// stays unknown, with a request the visitor never made.
 function useResumedCalls(restored: boolean, chat: ChatState,
-  contextOf: (connection: SendContext['connection']) => SendContext, left: RefObject<boolean>) {
+  contextOf: (connection: SendContext['connection']) => SendContext,
+  { left, holds }: { left: RefObject<boolean>; holds?: HeldCheck }) {
   const { client } = useAiConnect();
   const resumedRef = useRef(false);
   const { transcriptRef, runningRef } = chat;
@@ -240,8 +247,13 @@ function useResumedCalls(restored: boolean, chat: ChatState,
       return;
     }
     resumedRef.current = true;
-    void resumeWaitingCalls(contextOf(connection), waiting);
-  }, [restored, client, contextOf, left, transcriptRef, runningRef]);
+    const context = contextOf(connection);
+    if (holds && !waiting.some((call) => holds(call, context.conversationId))) {
+      transcriptRef.current = withInterruptedResults(transcriptRef.current);
+      return;
+    }
+    void resumeWaitingCalls(context, waiting);
+  }, [restored, client, contextOf, left, holds, transcriptRef, runningRef]);
 }
 
 // What takes turns back: `reset` starts the conversation again, and the answer it ran and the one that answer stopped
@@ -321,7 +333,7 @@ export function useConversationEnd(visitor: SiteVisitor, end: () => void): void 
 // The chat, with its conversation kept under `key` (useKeptConversation.ts), or under none when it is null. The
 // modules give a key of their own form, and their Try again continues a turn whose tools ran before its answer failed
 // with `continueTurn`, which `useAiChat` leaves out.
-export function useChatKeptUnder(options: UseAiChatOptions, key: string | null) {
+export function useChatKeptUnder(options: UseAiChatOptions, key: string | null, holds?: HeldCheck) {
   const { system, guards, visitor } = options;
   const { client, state } = useAiConnect();
   const chat = useChatState(system);
@@ -336,7 +348,7 @@ export function useChatKeptUnder(options: UseAiChatOptions, key: string | null) 
     running: { turns, busy, latestTurns: latestTurnsRef, answer: runningRef, cancelledFailure: cancelledFailureRef } });
   const contextOf = useRunContext(options, chat, left, { keep, conversationId });
   const { send, continueLast } = useRuns(contextOf, left);
-  useResumedCalls(restored, chat, contextOf, left);
+  useResumedCalls(restored, chat, contextOf, { left, holds });
   useCosignWatch(turns, setTurns, options.approval);
   const { reset, dropFailedTurn } = useTakeBacks(chat, system, forget);
   // The turns, the running answer, the approvals and the conversation the tab kept belong to the sign in that answered

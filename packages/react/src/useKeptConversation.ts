@@ -201,11 +201,14 @@ function leftBehind(kept: KeptChat, keptFor: string | null | undefined): boolean
 // conversation of another account, or of another sign in, is forgotten, since its questions and its tools' results
 // belong to that sign in, and so is one of another visitor of the site. The free answers leave another account's
 // instead, for its account to take back once it connects, and get null, as does a page whose site does not tell yet
-// who is signed in.
+// who is signed in. The calls of its last answer wait for the tool source only on a page that asked nothing yet. A
+// question the page already sent comes after them, and resuming them would stop its answer and write into its turn, so
+// they get the interrupted result within their own exchange.
 function takeBack(key: string, answering: Answerer, kept: KeptChat, conversationRef: RefObject<string | null>):
   boolean | null {
+  const asked = kept.turnStarts.current.length > 0;
   // Once the free answers ended, no model reads the result of a waiting call, so the call reads as interrupted.
-  const resumes = kept.resumes && answeringState(kept.client.state) !== null;
+  const resumes = kept.resumes && !asked && answeringState(kept.client.state) !== null;
   const saved = readConversation(key, undefined, resumes);
   if (!saved) {
     return false;
