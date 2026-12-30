@@ -17,6 +17,7 @@ import { ModuleField } from '../useFocusHandoff.ts';
 import type { AiModuleProps } from '../types.ts';
 import { AccountBadge } from './AccountBadge.tsx';
 import { AccountMenu } from './AccountMenu.tsx';
+import { AnswerAnnouncement } from './AnswerAnnouncement.tsx';
 import { ApprovalAlert } from './ApprovalAlert.tsx';
 import { DropZone } from './attachments/DropZone.tsx';
 import { useAttachments } from './attachments/useAttachments.ts';
@@ -36,6 +37,9 @@ export interface ChatFrameProps {
   onClose?: () => void;
   // The layer of a module that floats over the page, which hides with the conversation still mounted.
   layer?: ModuleLayerState;
+  // Whether the module draws the approval alert itself, outside the layer: a closed chat hides the alert it holds, and
+  // the visitor still has to hear that a call waits (ApprovalAlert.tsx).
+  alertOutside?: boolean;
 }
 
 function RoundButton({ label, onClick, children }: { label: string; onClick: () => void; children: ReactNode }) {
@@ -70,7 +74,7 @@ function FrameHeader({ chat, title, titleId, onClose, fieldRef }: Omit<ChatFrame
   );
 }
 
-export function ChatFrame({ module, chat, fieldRef, layer = ALWAYS_SHOWN, ...header }: ChatFrameProps) {
+export function ChatFrame({ module, chat, fieldRef, layer = ALWAYS_SHOWN, alertOutside, ...header }: ChatFrameProps) {
   const { moduleMessages, state } = useAiConnect();
   const account = state.status === 'connected' ? state.providerName : '';
   const policy = module.attachments;
@@ -91,7 +95,8 @@ export function ChatFrame({ module, chat, fieldRef, layer = ALWAYS_SHOWN, ...hea
             <Conversation chat={chat} intro={module.intro ?? moduleMessages.intro} suggestions={module.suggestions}
               toolLabels={module.toolLabels} renderToolResults={module.renderToolResults}
               approvalDetails={module.approvalDetails} />
-            {module.approval ? <ApprovalAlert chat={chat} labels={module.toolLabels} /> : null}
+            <AnswerAnnouncement chat={chat} />
+            {module.approval && !alertOutside ? <ApprovalAlert chat={chat} labels={module.toolLabels} /> : null}
             <Composer key={box} busy={chat.busy} held={Boolean(chat.pendingQuestion)}
               placeholder={module.placeholder ?? moduleMessages.placeholder} onSend={chat.ask}
               onStop={chat.stop} fieldRef={fieldRef} attachments={attachments.policy ? attachments : undefined}
