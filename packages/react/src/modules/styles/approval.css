@@ -169,3 +169,82 @@
     animation: none;
   }
 }
+
+/* The note beside the chat's button while a call waits for the visitor and the chat is closed (ApprovalNote.tsx). It
+   stands outside the module's own ground, so it takes the type it needs, and the action's name stays on one line: the
+   card and the screen reader's alert give the whole of it. Its sides are logical, as the card's are. */
+.aic-waiting {
+  position: fixed;
+  z-index: calc(var(--aic-layer) - 1);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  box-sizing: border-box;
+  max-width: min(260px, calc(100vw - 40px));
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--aic-surface);
+  box-shadow: 0 0 0 1px var(--aic-border), 0 1px 2px #0b0d1214, 0 10px 22px -12px #0b0d1242;
+  color: var(--aic-ink);
+  font-family: var(--aic-font);
+  font-size: 14px;
+  line-height: 1.4;
+  letter-spacing: normal;
+  text-align: start;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Over the popup's floating button, which stands at the page's corner. */
+.aic-waiting[data-place='popup'] {
+  right: 20px;
+  bottom: calc(max(20px, env(safe-area-inset-bottom)) + 64px);
+}
+
+.aic-waiting[data-place='popup'][dir='rtl'] {
+  right: auto;
+  left: 20px;
+}
+
+/* A panel's button sits where the site places it, so its note stands in the page's corner on its own. */
+.aic-waiting[data-place='corner'] {
+  right: 20px;
+  bottom: max(20px, env(safe-area-inset-bottom));
+}
+
+.aic-waiting[data-place='corner'][dir='rtl'] {
+  right: auto;
+  left: 20px;
+}
+
+.aic-waiting-title,
+.aic-waiting-action {
+  margin: 0;
+}
+
+.aic-waiting-title {
+  font-weight: 700;
+}
+
+.aic-waiting-action {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.aic-waiting-open {
+  align-self: flex-start;
+  margin-block-start: 2px;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--aic-accent);
+  color: var(--aic-accent-ink);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.aic-waiting-open:focus-visible {
+  outline: 2px solid var(--aic-focus);
+  outline-offset: 2px;
+}
